@@ -1,0 +1,2 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/strip" style="@style/WidgetCell"
+    android:orientation="horizontal" android:baselineAligned="false" android:divider="@drawable/gap_8" android:showDividers="middle"/>

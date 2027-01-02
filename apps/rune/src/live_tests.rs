@@ -382,15 +382,16 @@ fn widget_actions_sync_to_a_second_client_without_replays() {
     state.journal.set_profile(profile(&mut phone));
     state.journal.recent.insert(baby.id, vec![]);
     for (action, kind, running) in [
-        ("diaper", Kind::Diaper, false),
-        ("sleep", Kind::Sleep, true),
-        ("wake", Kind::Sleep, false),
-        ("feed", Kind::Feed, true),
+        ("create", Kind::Diaper, false),
+        ("create", Kind::Sleep, true),
+        ("finish", Kind::Sleep, false),
+        ("create", Kind::Feed, true),
     ] {
         state.now = Utc::now();
-        let scope = state.widget().unwrap().scope;
-        assert!(state.widget_action(&scope, action));
-        assert!(!state.widget_action(&scope, action));
+        let controls = state.controls();
+        let command = controls[kind.key()][action].as_str().unwrap();
+        assert!(state.control(command));
+        state.control(command);
         assert_eq!(state.journal.outbox.len(), 1);
         let pending = state.journal.outbox[0].clone();
         let saved = write(&mut phone, pending.change).unwrap();

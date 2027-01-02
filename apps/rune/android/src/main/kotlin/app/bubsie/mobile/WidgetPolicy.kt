@@ -18,32 +18,3 @@ internal object WidgetPolicy {
     fun approach(time: Long, now: Long): Long =
         if (time - now <= 10_000) time else now + (time - now) * 55 / 100
 }
-
-internal class WidgetCommands {
-    private var pending: Pair<String, Long>? = null
-
-    @Synchronized
-    fun clear() {
-        pending = null
-    }
-
-    @Synchronized
-    fun invalidate() {
-        // Preserve only a rejection until the Activity can show feedback.
-        pending = pending?.let { "" to it.second }
-    }
-
-    @Synchronized
-    fun offer(action: String, scope: String, now: Long) {
-        if (scope.isNotEmpty() && pending == null) pending = "$action\n$scope" to now
-    }
-
-    @Synchronized
-    fun take(locked: Boolean, now: Long, resumed: Boolean): String? {
-        if (locked) clear()
-        if (!resumed) return null
-        val (command, issued) = pending ?: return null
-        pending = null
-        return if (now - issued in 0..TimeUnit.MINUTES.toMillis(1)) command else ""
-    }
-}

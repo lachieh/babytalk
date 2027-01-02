@@ -187,9 +187,7 @@ internal object Controls {
         if (value && snapshot != null && state.optBoolean("askNotifications")) host.requestNotifications()
     }
 
-    // Both hosts publish. Only a resumed Activity can consume a widget action.
-    @JvmStatic fun exchangeWidget(snapshot: String, allowCommands: Boolean): String? =
-        CareWidget.exchange(app, snapshot, allowCommands && resumed)
+    @JvmStatic fun saveWidget(snapshot: String) = HomeWidgets.save(app, snapshot)
 
     @JvmStatic fun update(data: String) {
         val host = generation

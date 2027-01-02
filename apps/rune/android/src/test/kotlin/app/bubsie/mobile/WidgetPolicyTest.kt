@@ -35,38 +35,4 @@ class WidgetPolicyTest {
             assertTrue(alarms < 20)
         }
     }
-
-    @Test fun commandsAreSingleUseAndExpireWhileLoading() {
-        val commands = WidgetCommands()
-        commands.offer("sleep", "baby", 10)
-        commands.offer("feed", "other", 12)
-        assertEquals("sleep\nbaby", commands.take(false, 8010, resumed = true))
-        assertNull(commands.take(false, 8011, resumed = true))
-        commands.offer("diaper", "baby", 20)
-        assertNull(commands.take(true, 21, resumed = true))
-        assertNull(commands.take(false, 22, resumed = true))
-        commands.offer("wake", "baby", 30)
-        assertEquals("", commands.take(false, 60031, resumed = true))
-    }
-
-    @Test fun backgroundHostLeavesTapForResumedActivityOnly() {
-        val commands = WidgetCommands()
-        commands.offer("diaper", "current", 10)
-        assertNull(commands.take(false, 11, resumed = false))
-        assertEquals("diaper\ncurrent", commands.take(false, 12, resumed = true))
-        assertNull(commands.take(false, 13, resumed = true))
-    }
-
-    @Test fun scopeChangesRejectPendingTapsEvenIfTheOriginalScopeReturns() {
-        val commands = WidgetCommands()
-        commands.offer("sleep", "original", 10)
-        commands.invalidate()
-        commands.invalidate()
-        assertNull(commands.take(false, 11, resumed = false))
-        assertEquals("", commands.take(false, 12, resumed = true))
-        assertNull(commands.take(false, 13, resumed = true))
-        commands.offer("feed", "current", 14)
-        assertNull(commands.take(true, 15, resumed = false))
-        assertNull(commands.take(false, 16, resumed = true))
-    }
 }

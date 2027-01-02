@@ -1,6 +1,9 @@
 package app.bubsie.mobile
 
+import android.R.color.*
+import android.content.Context
 import android.graphics.Color
+import androidx.annotation.RequiresApi
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -38,8 +41,10 @@ internal class Design(json: JSONObject) {
     fun icon(name: String): String = icons.getString(name)
 }
 
-internal class Palette(private val colors: JSONObject) {
-    operator fun get(name: String) = colors.getInt(name)
+internal class Palette(val onPrimary: Int = Color.WHITE, private val color: (String) -> Int) {
+    constructor(json: JSONObject) : this(color = json::getInt)
+
+    operator fun get(name: String) = color(name)
     fun fill(kind: String) = this["$kind-100"]
     fun ink(kind: String) = this["$kind-500"]
     val surface get() = this["surface"]
@@ -51,7 +56,33 @@ internal class Palette(private val colors: JSONObject) {
     val ink get() = this["neutral-700"]
     val text get() = this["neutral-800"]
     val primary get() = this["primary-500"]
-    val onPrimary = Color.WHITE
+
+    companion object {
+        @RequiresApi(31)
+        fun system(context: Context, dark: Boolean): Palette {
+            fun pick(light: Int, night: Int) = context.getColor(if (dark) night else light)
+            return Palette(pick(system_accent1_0, system_accent1_800)) { name ->
+                when (name) {
+                    "feed-100" -> pick(system_accent1_100, system_accent1_700)
+                    "feed-500" -> pick(system_accent1_600, system_accent1_200)
+                    "sleep-100" -> pick(system_accent2_100, system_accent2_700)
+                    "sleep-500" -> pick(system_accent2_600, system_accent2_200)
+                    "diaper-100" -> pick(system_accent3_100, system_accent3_700)
+                    "diaper-500" -> pick(system_accent3_600, system_accent3_200)
+                    "surface" -> pick(system_neutral1_50, system_neutral1_900)
+                    "surface-raised" -> pick(system_neutral1_10, system_neutral1_800)
+                    "neutral-200" -> pick(system_neutral2_200, system_neutral2_700)
+                    "neutral-300" -> pick(system_neutral2_300, system_neutral2_600)
+                    "neutral-400" -> pick(system_neutral2_600, system_neutral2_300)
+                    "neutral-600" -> pick(system_neutral2_700, system_neutral2_200)
+                    "neutral-700" -> pick(system_neutral2_700, system_neutral2_100)
+                    "neutral-800" -> pick(system_neutral1_900, system_neutral1_50)
+                    "primary-500" -> pick(system_accent1_600, system_accent1_200)
+                    else -> error("No system color for $name")
+                }
+            }
+        }
+    }
 }
 
 internal class Stat(json: JSONObject) {

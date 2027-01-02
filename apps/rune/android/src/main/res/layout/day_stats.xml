@@ -13,4 +13,6 @@
         <FrameLayout android:id="@+id/next" android:layout_width="44dp" android:layout_height="match_parent" android:layout_gravity="right"
             android:contentDescription="@string/stats_next"/>
     </FrameLayout>
+    <FrameLayout android:id="@+id/next_anywhere" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone"
+        android:contentDescription="@string/stats_next"/>
 </FrameLayout>

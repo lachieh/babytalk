@@ -27,13 +27,14 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 internal class TimerStarterWidget : HomeWidget() {
+    override val title = R.string.starter_widget
     override val usual = SizeF(276f, 102f)
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == TAP) intent.data?.let { tap(context, it) } else super.onReceive(context, intent)
     }
 
-    override fun padding(context: Context, view: WidgetView, space: SizeF): Float {
+    override fun padding(context: Context, view: WidgetView, space: SizeF, style: Style): Float {
         fun plan(padding: Float) =
             TimerLayout.plan(space.width - 2 * padding, space.height - 2 * padding, view.actions.size, padding = padding)
         val unpadded = plan(0f)
@@ -42,7 +43,7 @@ internal class TimerStarterWidget : HomeWidget() {
     }
 
     // Android puts digits on whole pixels and thickens them for Bold text, so a clock can be wider than its font says.
-    private fun clockWidths(context: Context): List<Float> {
+    fun clockWidths(context: Context): List<Float> {
         val metrics = context.resources.displayMetrics
         val paint = TextPaint().apply {
             typeface = Typeface.SANS_SERIF
@@ -62,21 +63,26 @@ internal class TimerStarterWidget : HomeWidget() {
 
     fun build(frame: Frame, taps: List<Tap>): RemoteViews {
         val now = HomeWidgets.clock()
-        val views = RemoteViews(frame.context.packageName, R.layout.timer_starter)
         val actions = frame.view.actions
         val plan = TimerLayout.plan(frame.width, frame.height - frame.top, actions.size, frame.top, frame.padding)
         val (first, last) = plan.buttons.first() to plan.buttons.last()
         val space = Box(first.left, first.top, last.right - first.left, last.bottom - first.top)
         val painter = frame.painter()
-        frame.begin(views, painter)
-        views.setImageViewResource(R.id.backdrop, if (frame.padding < 4) R.drawable.card_fill else R.drawable.backdrop_24)
-        val cells = actions.map { action ->
-            val face = if (frame.hidden) Face.Ready else TimerTaps.face(action, taps, frame.view.scope, now, frame.view.fresh)
-            if (face == Face.Ready) ready(frame, action, plan, painter) else card(frame, action, face, plan, painter, now)
-        }
+        val views = begin(frame, painter)
+        val cells = actions.map { button(frame, it, taps, plan, painter, now) }
         views.removeAllViews(R.id.buttons)
         views.addView(R.id.buttons, frame.group(plan.row, space, cells, plan.gap))
         return views
+    }
+
+    fun begin(frame: Frame, painter: WidgetPainter) = RemoteViews(frame.context.packageName, R.layout.timer_starter).apply {
+        frame.begin(this, painter)
+        setImageViewResource(R.id.backdrop, if (frame.padding < 4) R.drawable.card_fill else R.drawable.backdrop_24)
+    }
+
+    fun button(frame: Frame, action: Action, taps: List<Tap>, plan: TimerLayout.Plan, painter: WidgetPainter, now: Long): RemoteViews {
+        val face = if (frame.hidden) Face.Ready else TimerTaps.face(action, taps, frame.view.scope, now, frame.view.fresh)
+        return if (face == Face.Ready) ready(frame, action, plan, painter) else card(frame, action, face, plan, painter, now)
     }
 
     private fun send(frame: Frame, op: Op, kind: String, event: String): PendingIntent {
@@ -270,7 +276,7 @@ internal class TimerStarterWidget : HomeWidget() {
             return listOf(day or time, day or time or short, day or short).map { DateUtils.formatDateTime(this, at, it) }
         }
 
-        private fun taps(context: Context): List<Tap> {
+        fun taps(context: Context): List<Tap> {
             val saved = JSONArray(HomeWidgets.store(context).getString(TAPS, "[]"))
             return List(saved.length()) { i ->
                 val tap = saved.getJSONObject(i)

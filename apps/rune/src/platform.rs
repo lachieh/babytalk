@@ -5,8 +5,8 @@ use crate::engine::{Inbox, Notice};
 mod android;
 #[cfg(target_os = "android")]
 pub use android::{
-    clear_widget, connect_controls, exchange_widget, live_updates_allowed, open_settings, passkey,
-    publish_controls,
+    clear_widget, connect_controls, live_updates_allowed, open_settings, passkey, publish_controls,
+    save_widget,
 };
 #[cfg(all(target_os = "android", feature = "android-voice"))]
 pub use android::{current_host, open_ask, open_nano_settings, stop_voice, voice_reply};

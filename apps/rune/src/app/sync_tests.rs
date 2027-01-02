@@ -1486,7 +1486,13 @@ fn live_activity_commands_reject_wrong_scope_and_repeated_stop() {
 #[test]
 fn queued_widget_tap_cannot_follow_a_removed_child_to_the_next_child() {
     let mut s = signed_in();
-    let tap = format!("diaper\n{}", s.widget().unwrap().scope);
+    let diaper = |s: &State| {
+        s.controls()["diaper"]["create"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let tap = diaper(&s);
     let mut profile = s.journal.profile.clone().unwrap();
     let removed = profile.my_babies.remove(0);
     let mut next = removed.clone();
@@ -1501,98 +1507,28 @@ fn queued_widget_tap_cannot_follow_a_removed_child_to_the_next_child() {
     assert!(s.widget().is_none());
     reply(&mut s, Request::Recent(next_id), Reply::Events(vec![]));
     assert!(!s.widget_loading());
-    s.handle_widget_command(&tap);
+    assert!(!s.control(&tap));
     assert!(s.journal.outbox.is_empty());
-    assert!(s.toast.as_ref().unwrap().text.contains("Nothing logged"));
-    let fresh = s.widget().unwrap().scope;
-    assert!(s.widget_action(&fresh, "diaper"));
+    let fresh = diaper(&s);
+    assert!(s.control(&fresh));
     assert_eq!(s.journal.outbox[0].change.event().baby_id, next_id);
 }
 
 #[test]
-fn background_sleep_invalidates_the_old_diaper_tap_and_publishes_a_working_one() {
-    let mut s = signed_in();
-    s.journal.recent.insert(s.journal.selected.unwrap(), vec![]);
-    let stale = s.widget().unwrap().scope;
-    let sleep = s.controls()["sleep"]["create"].as_str().unwrap().to_owned();
-    assert!(s.control(&sleep));
-    let fresh = s.widget().unwrap().scope;
-    assert_ne!(stale, fresh);
-    s.handle_widget_command(&format!("diaper\n{stale}"));
-    assert_eq!(s.journal.outbox.len(), 1);
-    assert!(s.toast.as_ref().unwrap().text.contains("Nothing logged"));
-    let tap = format!("diaper\n{fresh}");
-    s.handle_widget_command(&tap);
-    s.handle_widget_command(&tap);
-    assert_eq!(s.journal.outbox.len(), 2);
-    assert_eq!(
-        s.events()
-            .iter()
-            .filter(|e| e.kind() == Kind::Diaper)
-            .count(),
-        1
-    );
-    assert!(
-        s.events()
-            .iter()
-            .any(|e| e.kind() == Kind::Sleep && e.running())
-    );
-}
-
-#[test]
-fn widget_rejects_replays_and_changed_installations() {
-    let mut s = signed_in();
-    let scope = s.widget().unwrap().scope;
-    assert!(s.widget_action(&scope, "diaper"));
-    assert!(!s.widget_action(&scope, "diaper"));
-    let scope = s.widget().unwrap().scope;
-    s.owner.as_mut().unwrap().server.api = s.web.join("/other").unwrap();
-    assert!(!s.widget_action(&scope, "feed"));
-    s.journal.selected = Some(Id::new_v4());
-    assert!(!s.widget_action(&scope, "sleep"));
-    assert_eq!(s.journal.outbox.len(), 1);
-}
-
-#[test]
-fn widget_controls_only_the_displayed_sleep() {
-    let mut s = signed_in();
-    s.journal.recent.clear();
-    s.journal.recent.insert(s.journal.selected.unwrap(), vec![]);
-    let scope = s.widget().unwrap().scope;
-    assert!(s.widget_action(&scope, "sleep"));
-    let running = s.widget().unwrap().scope;
-    assert!(s.widget_action(&running, "wake"));
-    assert!(!s.widget_action(&running, "wake"));
-    assert!(s.widget_action(&s.widget().unwrap().scope, "feed"));
-    assert!(
-        s.events()
-            .iter()
-            .any(|e| e.kind() == Kind::Feed && e.running())
-    );
-}
-
-#[test]
-fn widget_waits_for_recent_and_dates_cached_totals() {
+fn widget_waits_for_recent() {
     let mut s = signed_in();
     let baby = s.journal.selected.unwrap();
-    let before = serde_json::to_value(s.widget().unwrap()).unwrap();
     s.begin_recent(baby);
     assert!(s.widget_loading());
     s.finish_recent(baby);
     assert!(!s.widget_loading());
-    s.now += TimeDelta::days(1);
-    let after = serde_json::to_value(s.widget().unwrap()).unwrap();
-    assert_ne!(before["observed"], after["observed"]);
-    assert_eq!(before["feed"], after["feed"]);
-    assert_eq!(before["diaper"], after["diaper"]);
 }
 
 #[test]
 fn a_paused_feed_changed_to_solid_is_no_longer_a_timer_to_resume() {
     let mut s = signed_in();
     s.journal.recent.values_mut().for_each(Vec::clear);
-    let initial = s.widget().unwrap().scope;
-    assert!(s.widget_action(&initial, "feed"));
+    s.quick(Kind::Feed);
     s.now += TimeDelta::minutes(1);
     let controls = s.controls();
     assert!(s.control(controls["feed"]["toggle"].as_str().unwrap()));
@@ -1608,23 +1544,6 @@ fn a_paused_feed_changed_to_solid_is_no_longer_a_timer_to_resume() {
 }
 
 #[test]
-fn widget_resumes_the_paused_feed_and_rejects_stale_starts() {
-    let mut s = signed_in();
-    s.journal.recent.values_mut().for_each(Vec::clear);
-    let initial = s.widget().unwrap().scope;
-    assert!(s.widget_action(&initial, "feed"));
-    s.now += TimeDelta::minutes(1);
-    let controls = s.controls();
-    assert!(s.control(controls["feed"]["toggle"].as_str().unwrap()));
-    assert!(!s.widget_action(&initial, "feed"));
-    let paused = s.widget().unwrap().scope;
-    assert!(s.widget_action(&paused, "feed"));
-    assert_eq!(s.controls()["feed"]["side"], controls["feed"]["side"]);
-    assert!(s.journal.paused.is_empty());
-    assert!(!s.widget_action(&paused, "feed"));
-}
-
-#[test]
 fn removal_clears_native_surfaces_and_rejects_stale_commands_before_refresh() {
     use crate::app::shortcuts::bridge::activity_snapshot;
     let mut s = signed_in();
@@ -1632,7 +1551,6 @@ fn removal_clears_native_surfaces_and_rejects_stale_commands_before_refresh() {
     s.journal.recent.values_mut().for_each(Vec::clear);
     s.quick(Kind::Sleep);
     let timer = s.events()[0].id;
-    let widget = s.widget().unwrap().scope;
     let controls = s.controls();
     let finish = controls["sleep"]["finish"].as_str().unwrap();
     let create = controls["diaper"]["create"].as_str().unwrap();
@@ -1648,7 +1566,6 @@ fn removal_clears_native_surfaces_and_rejects_stale_commands_before_refresh() {
     assert!(s.controls()["timers"].as_object().unwrap().is_empty());
     assert!(!s.journal.paused.contains(&timer));
     assert!(!activity_snapshot(&s).contains(&timer.to_string()));
-    assert!(!s.widget_action(&widget, "wake"));
     assert!(!s.control(finish));
     assert!(!s.control(create));
     assert!(

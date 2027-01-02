@@ -264,25 +264,27 @@ stopping the timer. The lock screen gets a generic timer unless you enable
 Set up [partner timer updates](#android-background-timer-updates) to receive
 starts and stops while Android has put Bubsie to sleep.
 
-Add Bubsie from the Android widget picker after signing in. The home widget
-follows the selected baby and server. Tap Diaper, Feed, Sleep or Wake to open
-Rune and record the action through its journal. Tap the panel to refresh.
-On a lock-screen host the panel only offers to open Bubsie after unlock.
-Android versions and launchers vary in their support for lock-screen widgets.
-If Android delays or misses the unlock broadcast, the home widget can stay
-hidden. After unlocking, tap the hidden widget to restore cached data. Bubsie
-checks the lock and widget host again before displaying details. Open the app
-to sync with the server.
+### Day and timers
 
-Feed and diaper times include the date. The sleep total is for the local day
-shown next to it. The timer counts from the last known start. If Rune is
-suspended, changes from other caregivers appear when Rune syncs again. On
-redraw the widget hides timers from snapshots at least 30 minutes old.
-Android can defer periodic redraws.
+Add **Day and timers** from the Android widget picker after signing in. It
+shows today's totals for feeds, sleep and diapers above a button for each. It
+replaced the original Bubsie widget and kept its class name, `CareWidget`, so
+copies already on a home screen turn into it. Renaming the class would remove
+them.
+
+Hold the widget and tap the pencil to choose which totals and buttons it
+shows. At least one stays on. The choice belongs to that one widget.
+
+Resize it from one cell to the whole screen.
+[CareLayout.kt](android/src/main/kotlin/app/bubsie/mobile/CareLayout.kt) picks
+the arrangement: totals above buttons, a pair for each kind, one row, one
+column or two columns. When everything chosen doesn't fit, the totals go
+first, then the later buttons. With only totals chosen, one cell shows one at a
+time, and a tap anywhere turns to the next.
 
 ### Day stats and Timer starter
 
-These two home screen widgets sit beside the original Bubsie widget. Day
+These two widgets show half of Day and timers each. Day
 stats shows the home page's three totals. Resize it to a row or a column.
 When three don't fit, tap the dots for the next ones. Tap anywhere else to
 open Bubsie.
@@ -297,11 +299,20 @@ stays on the widget, and Done finishes it.
 To change how a widget looks, hold it and tap the pencil. **Backdrop** fills
 the widget with a solid background and moves the blobs or buttons in from its
 edges. **Baby’s name** shows whose day it is. It starts off for one baby and on
-for several. Android 11 and earlier show these settings while you place the
+for several. A widget too short for both shows the timer without the name.
+**Theme colors**, on Android 12 and later, takes its colors from
+the wallpaper. A new wallpaper can take five minutes to show, or half an hour
+if Timer starter is the only widget. **Blob
+shape** swaps Bubsie's blobs for an icon shape. Android doesn't let apps read
+the shape chosen on a Pixel, so the list holds the same five. Phones with a
+different icon shape of their own, which Android does share, offer that too.
+
+Android 11 and earlier show these settings while you place the
 widget, and leaving without saving cancels the placement.
 
-Both widgets follow the selected baby and the app's theme. They hide every
-total, name and timer while the phone is locked, as described above. Between
+All three widgets follow the selected baby and the app's theme. They hide every
+total, name and timer while the phone is locked. If Android delays or misses
+the unlock broadcast, tap the hidden widget to bring them back. Between
 syncs they work from the copy the app last saved.
 
 - [home_widgets.rs](src/app/home_widgets.rs) saves the facts and turns them
@@ -340,10 +351,12 @@ The layout tests compare every size with
 [widget-mockup.txt](android/src/test/resources/widget-mockup.txt), which
 holds the approved design's own answers.
 [WidgetFitTest.kt](android/src/test/kotlin/app/bubsie/mobile/WidgetFitTest.kt)
-draws both widgets at real home screen sizes. It fails if the backdrop hides or
+draws all three widgets at real home screen sizes. It fails if the backdrop hides or
 cuts off a blob, its "ago" line, or any part of a timer card that fits without
 it. A blob may still lose its last line, such as "4 oz · Bottle", to the
-padding. The device tests check privacy, spacing and touch targets, and that
+padding.
+[CareWidgetTest.kt](android/src/test/kotlin/app/bubsie/mobile/CareWidgetTest.kt)
+lays out every mix of totals and buttons at every size. The device tests check privacy, spacing and touch targets, and that
 the widget picker's pictures match the widgets. With an emulator or phone
 connected, run
 

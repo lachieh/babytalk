@@ -1,7 +1,13 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:initialLayout="@layout/care_widget"
-    android:minWidth="280dp" android:minHeight="150dp"
+    android:initialLayout="@layout/timer_starter"
+    android:previewLayout="@layout/care_preview"
+    android:previewImage="@drawable/care_preview"
+    android:configure="app.bubsie.mobile.WidgetSettings"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:description="@string/care_description"
+    android:minWidth="250dp" android:minHeight="110dp"
+    android:minResizeWidth="40dp" android:minResizeHeight="40dp"
     android:targetCellWidth="4" android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
-    android:widgetCategory="home_screen|keyguard" />
+    android:widgetCategory="home_screen" />

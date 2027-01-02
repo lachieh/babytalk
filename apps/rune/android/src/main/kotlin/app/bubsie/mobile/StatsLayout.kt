@@ -27,6 +27,7 @@ internal object StatsLayout {
     const val DOT = 6f
     const val DOT_GAP = 4f
     const val READABLE_BLOB = 40f
+    const val MIN_WIDTH_FOR_DOTS = 70f
     private const val MIN_WIDTH = 72f
     private const val MIN_HEIGHT = 54f
     private const val TALLEST = 7 / 8f
@@ -38,14 +39,19 @@ internal object StatsLayout {
         val dots get() = (span + usedWidth) / 2 + GAP - 2
     }
 
-    fun plan(width: Float, height: Float, total: Int): Plan {
+    fun blob(width: Float, height: Float, square: Boolean): Pair<Float, Float> =
+        if (square) min(width, height).let { it to it }
+        else min(width, height * FLATTEST) to min(height, width / TALLEST)
+
+    fun plan(width: Float, height: Float, total: Int, square: Boolean = false): Plan {
         for (count in total downTo 1) {
-            val span = width - if (count < total) PILL + GAP - 2 else 0f
+            val span = width - if (count < total && width >= MIN_WIDTH_FOR_DOTS) PILL + GAP - 2 else 0f
             val gaps = GAP * (count - 1)
             val best = listOf(true, false).map { row ->
                 val cellWidth = if (row) (span - gaps) / count else span
                 val cellHeight = if (row) height else (height - gaps) / count
-                Plan(count, row, min(cellWidth, cellHeight * FLATTEST), min(cellHeight, cellWidth / TALLEST), span)
+                val (blobWidth, blobHeight) = blob(cellWidth, cellHeight, square)
+                Plan(count, row, blobWidth, blobHeight, span)
             }.filter { count == 1 || it.width >= MIN_WIDTH && it.height >= MIN_HEIGHT }
                 .maxByOrNull { it.width * it.height }
             if (best != null) return best
@@ -62,32 +68,39 @@ internal object StatsLayout {
 
     private class Level(val size: Float, val lines: Int, val smallest: Float, val wrap: Boolean = false)
 
-    class Fit(val lines: Int, val scale: Float, val stats: List<List<Line>>)
+    class Fit(val lines: Int, val scale: Float, val stats: List<List<Line>>, val textFits: Boolean = true)
 
     private val levels = listOf(
         Level(24f, 2, .92f), Level(20f, 2, .92f), Level(24f, 1, .88f), Level(20f, 1, .88f),
         Level(20f, 1, .88f, wrap = true), Level(20f, 0, .8f),
     )
 
-    fun fit(stats: List<StatText>, width: Float, height: Float, shapes: List<FloatArray>, measure: Measure): Fit {
+    fun fit(stats: List<StatText>, width: Float, height: Float, shape: ThemeShape?, measure: Measure) =
+        if (shape == null) fit(stats, width, height, WidgetCore.design.shapes, measure)
+        else fit(stats, width, height, measure, shape::half)
+
+    fun fit(stats: List<StatText>, width: Float, height: Float, shapes: List<FloatArray>, measure: Measure) =
+        fit(stats, width, height, measure) { half(it, shapes) }
+
+    private fun fit(stats: List<StatText>, width: Float, height: Float, measure: Measure, half: (Float) -> Float): Fit {
         val largest = max(1f, min(1.5f, width / 114))
         for (level in levels) {
             var step = 0
             while (largest - step * .02f > level.smallest + 1e-3f) {
                 val scale = largest - step++ * .02f
-                val lines = stats.map { pick(it, level, scale, width, height, shapes, measure) }
-                if (lines.all { fits(it, width, height, shapes) }) return Fit(level.lines, scale, lines)
+                val lines = stats.map { pick(it, level, scale, width, height, half, measure) }
+                if (lines.all { fits(it, width, height, half) }) return Fit(level.lines, scale, lines)
             }
         }
-        return Fit(0, .8f, stats.map { lines(it, levels.last(), .8f, false, measure) })
+        return Fit(0, .8f, stats.map { lines(it, levels.last(), .8f, false, measure) }, textFits = false)
     }
 
     private fun pick(
         stat: StatText, level: Level, scale: Float, width: Float, height: Float,
-        shapes: List<FloatArray>, measure: Measure,
+        half: (Float) -> Float, measure: Measure,
     ): List<Line> {
         val single = lines(stat, level, scale, false, measure)
-        return if (level.wrap && !fits(single, width, height, shapes)) lines(stat, level, scale, true, measure) else single
+        return if (level.wrap && !fits(single, width, height, half)) lines(stat, level, scale, true, measure) else single
     }
 
     private fun lines(stat: StatText, level: Level, scale: Float, wrap: Boolean, measure: Measure) = buildList {
@@ -113,12 +126,12 @@ internal object StatsLayout {
         }
     }
 
-    private fun fits(lines: List<Line>, width: Float, height: Float, shapes: List<FloatArray>): Boolean {
+    private fun fits(lines: List<Line>, width: Float, height: Float, half: (Float) -> Float): Boolean {
         var y = (height - lines.sumOf { (it.height + it.margin).toDouble() }.toFloat()) / 2
         if (y < 4) return false
         for (line in lines) {
             y += line.margin
-            val edge = min(half((y + line.height * .2f) / height, shapes), half((y + line.height * .78f) / height, shapes))
+            val edge = min(half((y + line.height * .2f) / height), half((y + line.height * .78f) / height))
             y += line.height
             if (line.width / 2 > edge * width - 1.5f) return false
         }

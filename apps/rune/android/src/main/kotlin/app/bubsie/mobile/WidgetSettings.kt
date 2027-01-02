@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -25,10 +26,10 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -45,7 +46,12 @@ class WidgetSettings : Activity() {
         setResult(RESULT_CANCELED, result())
         val widget = HomeWidgets.owner(this, id) ?: return finish()
         view = HomeWidgets.view(this, locked())
-        style = state?.run { Style(getBoolean(BACKDROP), getBoolean(NAME)) } ?: HomeWidgets.style(this, id, view)
+        style = state?.run {
+            Style(
+                getBoolean(BACKDROP), getBoolean(NAME), getBoolean(COLORS), getString(SHAPE),
+                getStringArrayList(OFF).orEmpty().toSet(),
+            )
+        } ?: HomeWidgets.style(this, id, view)
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val dark = if (night) view.darkWhenDark else view.darkWhenLight
         show(widget, if (dark) WidgetCore.design.dark else WidgetCore.design.light, dark)
@@ -55,6 +61,9 @@ class WidgetSettings : Activity() {
         super.onSaveInstanceState(state)
         state.putBoolean(BACKDROP, style.backdrop)
         state.putBoolean(NAME, style.name)
+        state.putBoolean(COLORS, style.colors)
+        state.putString(SHAPE, style.shape)
+        state.putStringArrayList(OFF, ArrayList(style.hidden))
     }
 
     private fun result() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -67,17 +76,18 @@ class WidgetSettings : Activity() {
     }
 
     private fun show(widget: HomeWidget, colors: Palette, dark: Boolean) {
-        val title = getString(if (widget is DayStatsWidget) R.string.stats_widget else R.string.starter_widget)
+        val title = getString(widget.title)
         setTitle(title)
         val size = previewSize(widget)
         val preview = Preview(this)
-        fun paint() = preview.show(HomeWidgets.preview(this, widget, id, size, style), size)
+        val scale = previewScale(size)
+        fun paint() = preview.show(HomeWidgets.preview(this, widget, id, size, style), size, scale)
         paint()
         fun option(name: Int, hint: Int?, on: Boolean, change: (Boolean) -> Unit) = LinearLayout(this).apply {
             val toggle = Toggle(context, colors, on)
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(60)
-            setPadding(dp(4), dp(14), dp(4), dp(14))
+            setPadding(dp(4), dp(10), dp(4), dp(10))
             background = press(colors, 12)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -90,19 +100,20 @@ class WidgetSettings : Activity() {
                 change(toggle.on)
                 paint()
             }
-            accessibilityDelegate = object : View.AccessibilityDelegate() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    info.className = Switch::class.java.name
-                    info.isCheckable = true
-                    @Suppress("DEPRECATION")
-                    info.isChecked = toggle.on
-                }
-            }
+            accessibilityDelegate = checkable(Switch::class.java) { toggle.on }
         }
-        val hint = if (widget is DayStatsWidget) R.string.settings_blobs else R.string.settings_buttons
+        val hint = when (widget) {
+            is DayStatsWidget -> R.string.settings_blobs
+            is TimerStarterWidget -> R.string.settings_buttons
+            else -> R.string.settings_both
+        }
         val options = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            if (widget is CareWidget) addView(items(colors, ::paint))
+            if (widget !is TimerStarterWidget) addView(shapes(colors, ::paint))
+            if (Build.VERSION.SDK_INT >= 31) {
+                addView(option(R.string.settings_colors, R.string.settings_colors_hint, style.colors) { style = style.copy(colors = it) })
+            }
             addView(option(R.string.settings_backdrop, hint, style.backdrop) { style = style.copy(backdrop = it) })
             addView(option(R.string.settings_name, null, style.name) { style = style.copy(name = it) })
         }
@@ -120,9 +131,9 @@ class WidgetSettings : Activity() {
         val wide = LinearLayout.LayoutParams.MATCH_PARENT
         val tall = LinearLayout.LayoutParams.WRAP_CONTENT
         save.minimumHeight = dp(52)
-        preview.minimumHeight = dp(size.height.roundToInt() + 40)
+        preview.minimumHeight = dp((size.height * scale).roundToInt() + 40)
         val content = Opening(this, colors.surface, preview).apply {
-            setPadding(dp(16), dp(20), dp(16), dp(16))
+            setPadding(dp(16), dp(20), dp(16), 0)
             if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
                 addView(preview, LinearLayout.LayoutParams(0, wide, 1f).apply { marginEnd = dp(16) })
                 addView(LinearLayout(context).apply {
@@ -130,22 +141,30 @@ class WidgetSettings : Activity() {
                     addView(heading)
                     addView(View(context), LinearLayout.LayoutParams(wide, 0, 1f))
                     addView(options)
-                    addView(save, LinearLayout.LayoutParams(wide, tall))
                 }, LinearLayout.LayoutParams(dp(300), wide))
             } else {
                 orientation = LinearLayout.VERTICAL
                 addView(heading)
                 addView(preview, LinearLayout.LayoutParams(wide, tall, 1f))
                 addView(options, LinearLayout.LayoutParams(wide, tall).apply { topMargin = dp(8) })
-                addView(save, LinearLayout.LayoutParams(wide, tall))
             }
         }
-        setContentView(ScrollView(this).apply {
-            isFillViewport = true
-            addView(content)
+        val footer = FrameLayout(this).apply {
+            setBackgroundColor(colors.surface)
+            setPadding(dp(16), dp(8), dp(16), dp(16))
+            addView(save, FrameLayout.LayoutParams(wide, tall))
+        }
+        setContentView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(ScrollView(context).apply {
+                isFillViewport = true
+                addView(content)
+            }, LinearLayout.LayoutParams(wide, 0, 1f))
+            addView(footer, LinearLayout.LayoutParams(wide, tall))
             setOnApplyWindowInsetsListener { _, insets ->
                 val bars = bars(insets)
-                content.setPadding(dp(16) + bars[0], dp(20) + bars[1], dp(16) + bars[2], dp(16) + bars[3])
+                content.setPadding(dp(16) + bars[0], dp(20) + bars[1], dp(16) + bars[2], 0)
+                footer.setPadding(dp(16) + bars[0], dp(8), dp(16) + bars[2], dp(16) + bars[3])
                 insets
             }
         })
@@ -167,16 +186,97 @@ class WidgetSettings : Activity() {
         )
     }
 
+    private fun checkable(type: Class<out View>, checked: () -> Boolean) = object : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = type.name
+            info.isCheckable = true
+            @Suppress("DEPRECATION")
+            info.isChecked = checked()
+        }
+    }
+
+    private fun items(colors: Palette, paint: () -> Unit): View {
+        val all = view.stats.map { Item(it.kind, Part.STAT) } + view.actions.map { Item(it.kind, Part.BUTTON) }
+        val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        fun column() = LinearLayout.LayoutParams(dp(88), dp(48))
+        val cells = mutableMapOf<Item, View>()
+        fun keepLastOneOn() = cells.forEach { (item, cell) ->
+            cell.isEnabled = item.key in style.hidden || all.count { it.key !in style.hidden } > 1
+            cell.alpha = if (cell.isEnabled) 1f else .45f
+        }
+        fun cell(item: Item, name: String) = FrameLayout(this).apply {
+            val toggle = Toggle(context, colors, item.key !in style.hidden)
+            addView(toggle, FrameLayout.LayoutParams(dp(48), dp(28), Gravity.CENTER))
+            background = press(colors, 12)
+            contentDescription = getString(if (item.part == Part.STAT) R.string.settings_stat_of else R.string.settings_button_of, name)
+            accessibilityDelegate = checkable(Switch::class.java) { toggle.on }
+            setOnClickListener {
+                toggle.on = !toggle.on
+                style = style.copy(hidden = if (toggle.on) style.hidden - item.key else style.hidden + item.key)
+                keepLastOneOn()
+                paint()
+            }
+            cells[item] = this
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(LinearLayout(context).apply {
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                addView(View(context), LinearLayout.LayoutParams(0, 0, 1f))
+                for (name in listOf(R.string.settings_stats, R.string.settings_starters)) {
+                    addView(text(getString(name), Type.SMALL, 13f, colors.muted).apply { gravity = Gravity.CENTER },
+                        LinearLayout.LayoutParams(dp(88), wrap))
+                }
+            })
+            for (action in view.actions) addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), 0, 0, 0)
+                addView(text(action.name, Type.STRONG, 16f, colors.text), LinearLayout.LayoutParams(0, wrap, 1f))
+                for (part in Part.entries) all.find { it.kind == action.kind && it.part == part }
+                    ?.let { addView(cell(it, action.name), column()) } ?: addView(View(context), column())
+            })
+            keepLastOneOn()
+        }
+    }
+
+    private fun shapes(colors: Palette, paint: () -> Unit): View {
+        val swatches = mutableListOf<Swatch>()
+        fun swatch(key: String?, name: Int, path: Path) = Swatch(this, colors, path, style.shape == key).apply {
+            contentDescription = getString(name)
+            background = press(colors, 12)
+            accessibilityDelegate = checkable(RadioButton::class.java) { on }
+            setOnClickListener {
+                style = style.copy(shape = key)
+                swatches.forEach { it.on = it === this }
+                paint()
+            }
+        }
+        swatches += swatch(null, R.string.shape_bubsie, blobPath(WidgetCore.design.shapes[0], 1f, 1f))
+        for (shape in ThemeShape.all) swatches += swatch(shape.key, shape.title, shape.path)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(10), 0, 0)
+            addView(text(getString(R.string.settings_shape), Type.STRONG, 16f, colors.text).apply { setPadding(dp(4), 0, 0, dp(4)) })
+            addView(LinearLayout(context).apply {
+                for (swatch in swatches) addView(swatch, LinearLayout.LayoutParams(0, dp(48), 1f))
+            })
+        }
+    }
+
     private fun previewSize(widget: HomeWidget): SizeF {
-        val screen = resources.configuration
-        val beside = if (screen.orientation == Configuration.ORIENTATION_LANDSCAPE) 380 else 0
-        val room = screen.screenWidthDp - 48f - beside
-        val tallest = max(widget.usual.height, screen.screenHeightDp - 160f)
         val options = AppWidgetManager.getInstance(this).getAppWidgetOptions(id)
         val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
         val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
-        if (width <= 0 || height <= 0) return SizeF(min(widget.usual.width, room), widget.usual.height)
-        return HomeWidgets.tight(SizeF(min(width, room), min(height, tallest)))
+        return if (width <= 0 || height <= 0) widget.usual else HomeWidgets.tight(SizeF(width, height))
+    }
+
+    private fun previewScale(size: SizeF): Float {
+        val screen = resources.configuration
+        val beside = screen.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val width = screen.screenWidthDp - 48f - if (beside) 380 else 0
+        val height = if (beside) screen.screenHeightDp - 180f else screen.screenHeightDp * .26f
+        return min(1f, min(width / size.width, height / size.height))
     }
 
     private fun text(value: String, type: Type, size: Float, color: Int) = TextView(this).apply {
@@ -198,6 +298,9 @@ class WidgetSettings : Activity() {
     private companion object {
         const val BACKDROP = "backdrop"
         const val NAME = "name"
+        const val COLORS = "colors"
+        const val SHAPE = "shape"
+        const val OFF = "off"
     }
 }
 
@@ -208,10 +311,10 @@ private class Preview(context: Context) : FrameLayout(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
     }
 
-    fun show(views: android.widget.RemoteViews, size: SizeF) {
+    fun show(views: android.widget.RemoteViews, size: SizeF, scale: Float) {
         removeAllViews()
         val space = LayoutParams(context.dp(size.width.roundToInt()), context.dp(size.height.roundToInt()), Gravity.CENTER)
-        addView(views.apply(context.applicationContext, this), space)
+        addView(views.apply(context.applicationContext, this).apply { scaleX = scale; scaleY = scale }, space)
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent) = true
@@ -254,5 +357,23 @@ private class Toggle(context: Context, private val colors: Palette, on: Boolean)
         canvas.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), radius, radius, paint)
         paint.color = colors.onPrimary
         canvas.drawCircle(if (on) width - radius else radius, radius, context.dp(11).toFloat(), paint)
+    }
+}
+
+@SuppressLint("ViewConstructor")
+private class Swatch(context: Context, private val colors: Palette, private val shape: Path, on: Boolean) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    var on = on
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    override fun onDraw(canvas: Canvas) {
+        val size = context.dp(30).toFloat()
+        paint.color = if (on) colors.primary else colors.border
+        canvas.drawPath(Path(shape).apply {
+            transform(Matrix().apply { setScale(size, size); postTranslate((width - size) / 2, (height - size) / 2) })
+        }, paint)
     }
 }

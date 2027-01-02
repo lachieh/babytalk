@@ -448,10 +448,7 @@ impl State {
             && let Some(engine) = &self.engine
         {
             let snapshot = serde_json::to_string(&self.widget()).unwrap_or_default();
-            if let Some(command) = crate::platform::exchange_widget(&engine.inbox, &snapshot) {
-                self.handle_widget_command(&command);
-                changed = true;
-            }
+            crate::platform::save_widget(&engine.inbox, &snapshot);
         }
         #[cfg(any(test, target_os = "android", target_os = "ios"))]
         if tx.window_visible() && self.offer_delivery() {

@@ -1,14 +1,17 @@
 package app.bubsie.mobile
 
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.appwidget.AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
@@ -23,16 +26,23 @@ import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.edit
 import org.json.JSONObject
+import java.util.TimeZone
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+internal fun Context.store() = getSharedPreferences("care-widget", Context.MODE_PRIVATE)
+internal fun Context.locked() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
+internal fun Context.zoneAndInstall() = "${TimeZone.getDefault().id} ${packageManager.getPackageInfo(packageName, 0).lastUpdateTime}"
+
 internal class Look(val now: Palette, val night: Palette?) {
     companion object {
-        fun of(context: Context, view: WidgetView): Look {
-            fun palette(dark: Boolean) = if (dark) WidgetCore.design.dark else WidgetCore.design.light
+        fun of(context: Context, view: WidgetView, style: Style): Look {
+            fun palette(dark: Boolean) = if (style.colors && Build.VERSION.SDK_INT >= 31) Palette.system(context, dark)
+            else if (dark) WidgetCore.design.dark else WidgetCore.design.light
             if (Build.VERSION.SDK_INT >= 31) {
                 val night = palette(view.darkWhenDark).takeIf { view.darkWhenDark != view.darkWhenLight }
                 return Look(palette(view.darkWhenLight), night)
@@ -44,24 +54,31 @@ internal class Look(val now: Palette, val night: Palette?) {
     }
 }
 
-internal data class Style(val backdrop: Boolean = false, val name: Boolean = false)
+internal data class Style(
+    val backdrop: Boolean = false, val name: Boolean = false, val colors: Boolean = false, val shape: String? = null,
+    val hidden: Set<String> = emptySet(),
+) {
+    fun stats(view: WidgetView) = view.stats.filter { Item(it.kind, Part.STAT).key !in hidden }
+}
 
 internal class Frame(
     val context: Context, widget: HomeWidget, val view: WidgetView, val look: Look, size: SizeF, val style: Style,
     val hidden: Boolean, val tap: PendingIntent, val copies: Int,
 ) {
-    val baby = view.baby.takeIf { style.name }
+    val stats = style.stats(view)
+    val shape = ThemeShape.find(style.shape)
+    val baby = view.baby.takeIf { style.name && size.height >= StatsLayout.NAME + CareLayout.SHORTEST_BUTTON }
     val top = if (baby == null) 0f else StatsLayout.NAME
 
-    val padding = if (style.backdrop) widget.padding(context, view, SizeF(size.width, size.height - top)) else 0f
+    val padding = if (style.backdrop) widget.padding(context, view, SizeF(size.width, size.height - top), style) else 0f
     val width = size.width - 2 * padding
     val height = size.height - 2 * padding
 
     /** Pixels per dp that keep every copy of the drawings inside the system's limit for one update. */
-    fun painter(pages: Int = 1): WidgetPainter {
+    fun painter(pages: Int = 1, drawn: Float = min(height, 400f)): WidgetPainter {
         val metrics = context.resources.displayMetrics
         val limit = 1.5f * 4 * metrics.widthPixels * metrics.heightPixels
-        val bytes = 4 * width * min(height, 400f) * pages * copies * if (look.night == null) 1 else 2
+        val bytes = 4 * width * drawn * pages * copies * if (look.night == null) 1 else 2
         return WidgetPainter(context, WidgetCore.design, min(metrics.density, sqrt(limit * .7f / bytes)))
     }
 
@@ -118,9 +135,11 @@ internal class Frame(
 }
 
 internal abstract class HomeWidget : AppWidgetProvider() {
+    abstract val title: Int
     abstract val usual: SizeF
+    open val smallest = SizeF(130f, 96f)
     abstract fun build(frame: Frame, id: Int): RemoteViews
-    abstract fun padding(context: Context, view: WidgetView, space: SizeF): Float
+    abstract fun padding(context: Context, view: WidgetView, space: SizeF, style: Style): Float
     protected val paddings = generateSequence(StatsLayout.GAP) { it - .5f }.takeWhile { it >= 0 }
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = HomeWidgets.redraw(context)
@@ -143,22 +162,30 @@ internal object HomeWidgets {
     private const val STALE = 25 * 60_000L
     private const val ASK_AGAIN = 60_000L
     private const val UNLOCK = 10_000L
-    private val KEPT = listOf("backdrop", "name", "page")
-    private val widgets = listOf(DayStatsWidget(), TimerStarterWidget())
+    private val KEPT = listOf("backdrop", "name", "page", "colors", "shape", "off")
+    private val widgets = listOf(CareWidget(), DayStatsWidget(), TimerStarterWidget())
     private val main = Handler(Looper.getMainLooper())
     val drawing: ExecutorService = Executors.newSingleThreadExecutor()
     private var expire: Runnable? = null
     private var hidden = emptySet<Int>()
+    private var listening = false
     var clock: () -> Long = System::currentTimeMillis
 
     fun store(context: Context) = context.getSharedPreferences("home-widgets", Context.MODE_PRIVATE)
 
     fun style(context: Context, id: Int, view: WidgetView) = store(context).run {
-        Style(getBoolean("backdrop-$id", false), getBoolean("name-$id", view.several))
+        Style(
+            getBoolean("backdrop-$id", false), getBoolean("name-$id", view.several), getBoolean("colors-$id", false),
+            getString("shape-$id", null), getString("off-$id", null)?.split(' ')?.toSet().orEmpty(),
+        )
     }
 
     fun setStyle(context: Context, id: Int, view: WidgetView, style: Style) = store(context).edit {
         putBoolean("backdrop-$id", style.backdrop)
+        putBoolean("colors-$id", style.colors)
+        // A null removes the key.
+        putString("shape-$id", style.shape)
+        putString("off-$id", style.hidden.sorted().joinToString(" ").ifEmpty { null })
         if (style.name != style(context, id, view).name) {
             if (style.name == view.several) remove("name-$id") else putBoolean("name-$id", style.name)
         }
@@ -179,6 +206,7 @@ internal object HomeWidgets {
             for ((old, new) in oldIds.zip(newIds)) for (key in KEPT) when (val value = saved["$key-$old"]) {
                 is Boolean -> putBoolean("$key-$new", value)
                 is Int -> putInt("$key-$new", value)
+                is String -> putString("$key-$new", value)
             }
         }
         redraw(context)
@@ -201,6 +229,42 @@ internal object HomeWidgets {
         return WidgetCore.view(facts, now, seen, hidden)
     }
 
+    private val saving = Any()
+
+    fun save(context: Context, snapshot: String): Unit = synchronized(saving) {
+        val saved = context.store()
+        val value = snapshot.takeIf { it.startsWith("{") } ?: "{}"
+        val now = clock()
+        val savedThisMinute = saved.getLong("observed", 0) / 60_000 == now / 60_000
+        if (savedThisMinute && saved.getString("snapshot", null) == value) return
+        saved.edit {
+            putString("snapshot", value)
+            putString("saved-under", context.zoneAndInstall())
+            putLong("observed", now)
+        }
+        refreshSoon(context)
+    }
+
+    private fun observe(context: Context) {
+        if (listening) return
+        val app = context.applicationContext
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = refresh(context, intent.action == Intent.ACTION_SCREEN_OFF)
+        }
+        app.registerReceiver(receiver, IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+        })
+        // A new wallpaper changes the system's colors, which arrive as a new configuration.
+        app.registerComponentCallbacks(object : ComponentCallbacks {
+            override fun onConfigurationChanged(configuration: Configuration) = refreshSoon(app)
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = Unit
+        })
+        listening = true
+    }
+
     fun refreshSoon(context: Context) {
         val app = context.applicationContext
         drawing.execute { refresh(app) }
@@ -216,7 +280,7 @@ internal object HomeWidgets {
     fun refresh(context: Context, hide: Boolean = false) {
         val placed = widgets.associateWith { ids(context, it) }.filterValues { it.isNotEmpty() }
         if (placed.isEmpty()) return schedule(context, null, placed.keys, false)
-        CareWidget.observe(context)
+        observe(context)
         TimerStarterWidget.settle(context)
         val locked = hide || context.locked()
         val manager = AppWidgetManager.getInstance(context)
@@ -248,7 +312,7 @@ internal object HomeWidgets {
             val copies = sizes.size + 2
             return RemoteViews(buildMap {
                 // The Pixel launcher can shrink widgets to fit a new grid without saying so.
-                put(SizeF(40f, 40f), build(SizeF(130f, 96f), copies))
+                put(SizeF(40f, 40f), build(widget.smallest, copies))
                 for (size in sizes) put(SizeF(size.width * .9f, size.height * .9f), build(tight(size), copies))
                 put(sizes[0], build(sizes[0], copies))
             })
@@ -268,7 +332,7 @@ internal object HomeWidgets {
         } else {
             open(context)
         }
-        return Frame(context, widget, view, Look.of(context, view), size, style, hidden, tap, copies)
+        return Frame(context, widget, view, Look.of(context, view, style), size, style, hidden, tap, copies)
     }
 
     fun open(context: Context): PendingIntent = PendingIntent.getActivity(
@@ -316,7 +380,7 @@ internal object HomeWidgets {
         }
         val next = listOfNotNull(
             WidgetPolicy.approach(view.next, now), tap?.let { WidgetPolicy.approach(it, now) },
-            (now + TICK).takeIf { placed.any { it is DayStatsWidget } },
+            (now + TICK).takeIf { placed.any { it !is TimerStarterWidget } },
             (now + ASK_AGAIN).takeIf { view.scope != null && outdated(context, view) },
             // Alarms that do not wake the device are delivered as it wakes, just before an unlock.
             (now + UNLOCK).takeIf { locked },

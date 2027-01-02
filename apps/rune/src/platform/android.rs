@@ -325,42 +325,26 @@ fn call_controls(call: impl FnOnce(&mut JNIEnv, &GlobalRef) -> jni::errors::Resu
 }
 
 pub fn clear_widget(inbox: &Inbox) {
-    sync_widget(inbox, "null", false);
+    save_widget(inbox, "null");
 }
 
-pub fn exchange_widget(inbox: &Inbox, snapshot: &str) -> Option<String> {
-    sync_widget(inbox, snapshot, true)
-}
-
-fn sync_widget(inbox: &Inbox, snapshot: &str, allow_commands: bool) -> Option<String> {
-    // A retiring Rune host must not overwrite its replacement's snapshot or take its tap.
-    let current = CONTROLS.lock().ok()?;
-    if !current.as_ref()?.same_host(inbox) {
-        return None;
+pub fn save_widget(inbox: &Inbox, snapshot: &str) {
+    let Ok(current) = CONTROLS.lock() else {
+        return;
+    };
+    if !current.as_ref().is_some_and(|host| host.same_host(inbox)) {
+        return;
     }
-    let class = CONTROL_CLASS.get()?;
-    let mut env = JVM.get()?.attach_current_thread().ok()?;
-    let result = env.with_local_frame(8, |env| -> jni::errors::Result<Option<String>> {
+    call_controls(|env, class| {
         let value = env.new_string(snapshot)?;
-        let reply = JString::from(
-            env.call_static_method(
-                class,
-                "exchangeWidget",
-                "(Ljava/lang/String;Z)Ljava/lang/String;",
-                &[JValue::Object(&value), JValue::Bool(allow_commands.into())],
-            )?
-            .l()?,
-        );
-        if reply.is_null() {
-            Ok(None)
-        } else {
-            Ok(Some(env.get_string(&reply)?.into()))
-        }
+        env.call_static_method(
+            class,
+            "saveWidget",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(&value)],
+        )?;
+        Ok(())
     });
-    if result.is_err() {
-        let _ = env.exception_clear();
-    }
-    result.ok().flatten()
 }
 
 #[unsafe(no_mangle)]

@@ -1,4 +1,7 @@
 <resources>
+    <string name="care_widget">Day and timers</string>
+    <string name="care_description">Today’s totals and quick buttons for feeds, sleep and diapers</string>
+    <string name="widget_private">Unlock and open Bubsie to see activity</string>
     <string name="stats_widget">Day stats</string>
     <string name="stats_description">Today’s feeds, sleep and diapers</string>
     <string name="stats_next">Next stats</string>
@@ -18,6 +21,21 @@
     <string name="settings_blobs">Adds a solid background behind the blobs</string>
     <string name="settings_buttons">Adds a solid background behind the buttons</string>
     <string name="settings_name">Baby’s name</string>
+    <string name="settings_both">Adds a solid background behind everything</string>
+    <string name="settings_colors">Theme colors</string>
+    <string name="settings_colors_hint">Matches your wallpaper</string>
+    <string name="settings_shape">Blob shape</string>
+    <string name="settings_stats">Total</string>
+    <string name="settings_starters">Button</string>
+    <string name="settings_stat_of">%1$s total</string>
+    <string name="settings_button_of">%1$s button</string>
+    <string name="shape_bubsie">Bubsie</string>
+    <string name="shape_phone">This phone’s icon shape</string>
+    <string name="shape_circle">Circle</string>
+    <string name="shape_square">Square</string>
+    <string name="shape_cookie_4">Four-sided cookie</string>
+    <string name="shape_cookie_7">Seven-sided cookie</string>
+    <string name="shape_arch">Arch</string>
     <string name="settings_save">Save</string>
     <!-- The launcher divides the real space. It can be smaller than the size it reports. -->
     <style name="WidgetCell">

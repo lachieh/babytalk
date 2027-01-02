@@ -44,6 +44,8 @@ class HomeWidgetsTest {
     private val now = System.currentTimeMillis()
     private val stats = DayStatsWidget()
     private val starter = TimerStarterWidget()
+    private val care = CareWidget()
+    private val careSizes = listOf(57 to 97, 63 to 660, 130 to 97, 276 to 97, 420 to 97, 130 to 320, 276 to 209, 349 to 209, 420 to 430, 349 to 660)
     private val statSizes = listOf(396 to 117, 349 to 140, 349 to 102, 276 to 102, 203 to 102, 130 to 102, 130 to 338, 130 to 220, 130 to 160, 90 to 64)
     private val starterSizes = listOf(396 to 117, 349 to 102, 276 to 102, 203 to 102, 130 to 102, 130 to 338, 130 to 220, 203 to 220, 203 to 64, 130 to 64)
 
@@ -91,13 +93,18 @@ class HomeWidgetsTest {
     private fun build(
         widget: HomeWidget, facts: String?, size: Pair<Int, Int>, category: Int = WIDGET_CATEGORY_HOME_SCREEN,
         locked: Boolean = false, backdrop: Boolean = false, taps: List<Tap> = emptyList(), on: Context = context, now: Long = this.now,
+        style: Style = Style(),
     ): RemoteViews {
         val hidden = !WidgetPolicy.showDetails(category, locked)
         val view = WidgetCore.view(facts, now, now, hidden)
         val frame = HomeWidgets.frame(
-            on, widget, view, SizeF(size.first.toFloat(), size.second.toFloat()), Style(backdrop, view.several), locked, category, 1,
+            on, widget, view, SizeF(size.first.toFloat(), size.second.toFloat()), style.copy(backdrop = backdrop, name = view.several), locked, category, 1,
         )
-        return if (widget is DayStatsWidget) widget.build(frame, 1, 0, 0) else starter.build(frame, taps)
+        return when (widget) {
+            is DayStatsWidget -> widget.build(frame, 1, 0, 0)
+            is CareWidget -> widget.build(frame, 1, taps)
+            else -> starter.build(frame, taps)
+        }
     }
 
     private fun lay(views: RemoteViews, size: Pair<Int, Int>, on: Context = context): View {
@@ -131,7 +138,7 @@ class HomeWidgetsTest {
     @Test fun nothingPrivateReachesALockedKeyguardOrUnknownHost() = onMain {
         val saved = facts(baby = "River", asleep = true, pausedFeed = true, theme = "Auto")
         val taps = listOf(true, false).map { answer -> listOf(logged(answer)) }
-        for (widget in listOf(stats, starter)) for (size in listOf(349 to 124, 130 to 102)) for (tap in taps) {
+        for (widget in listOf(stats, starter, care)) for (size in listOf(349 to 124, 130 to 102, 349 to 220)) for (tap in taps) {
             val home = build(widget, saved, size, taps = tap)
             val panel = lay(home, size)
             val descriptions = panel.all().mapNotNull { it.contentDescription?.toString() }.joinToString()
@@ -179,7 +186,7 @@ class HomeWidgetsTest {
     }
 
     @Test fun aBackdropFillsTheWidgetAndKeepsItsContentOffTheEdges() = onMain {
-        for ((widget, sizes) in listOf(stats to statSizes + (203 to 160), starter to starterSizes + (276 to 220))) {
+        for ((widget, sizes) in listOf(stats to statSizes + (203 to 160), starter to starterSizes + (276 to 220), care to careSizes)) {
             for (size in sizes) for (baby in listOf(null, "River")) {
                 val panel = lay(build(widget, facts(baby, asleep = true), size, backdrop = true), size)
                 val whole = Rect(0, 0, panel.width, panel.height)
@@ -232,6 +239,14 @@ class HomeWidgetsTest {
                 assertNotNull(target.contentDescription)
             }
         }
+        for (size in careSizes) for (backdrop in listOf(false, true)) for (taps in taps) {
+            val panel = lay(build(care, facts(asleep = true, pausedFeed = true), size, backdrop = backdrop, taps = taps), size)
+            for (target in panel.shown().filter { it.id == R.id.start || it.id == R.id.finish }) {
+                val cell = (target.parent as View)
+                assertTrue("$size ${target.width} x ${target.height}", target.width >= minOf(touch, cell.width) - 1 && target.height >= minOf(touch, cell.height) - 1)
+                assertNotNull(target.contentDescription)
+            }
+        }
         for (size in statSizes.filter { it.first < 276 && it.second < 200 }) for (backdrop in listOf(false, true)) {
             val panel = lay(build(stats, facts(), size, backdrop = backdrop), size)
             val next = panel.shown().first { it.id == R.id.next }
@@ -272,20 +287,22 @@ class HomeWidgetsTest {
     }
 
     @Test fun pickerPreviewsShowTheWidgetsAsTheyAreNow() = onMain {
-        val size = 349 to 102
         val now = LocalDateTime.of(2026, 12, 29, 15, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val stale = mutableListOf<String>()
-        for (dark in listOf(false, true)) for (widget in listOf(stats, starter)) {
-            val name = if (widget is DayStatsWidget) "day_stats_preview" else "timer_starter_preview"
+        for (dark in listOf(false, true)) for ((widget, name, id) in listOf(
+            Triple(stats, "day_stats_preview", R.drawable.day_stats_preview),
+            Triple(starter, "timer_starter_preview", R.drawable.timer_starter_preview),
+            Triple(care, "care_preview", R.drawable.care_preview),
+        )) {
+            val size = if (widget is CareWidget) 349 to 220 else 349 to 102
             val on = themed(dark, dpi = 320)
-            val saved = facts(asleep = widget is TimerStarterWidget, dark = dark, now = now)
+            val saved = facts(asleep = widget !is DayStatsWidget, dark = dark, now = now)
             val panel = lay(build(widget, saved, size, on = on, now = now), size, on)
             panel.all().filterIsInstance<Chronometer>().forEach { it.stop(); it.text = "24:18" }
             lay(panel, size, 2f)
             val drawn = draw(panel)
             context.openFileOutput("$name-${if (dark) "night" else "day"}.webp", Context.MODE_PRIVATE)
                 .use { drawn.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 100, it) }
-            val id = if (widget is DayStatsWidget) R.drawable.day_stats_preview else R.drawable.timer_starter_preview
             val kept = (on.getDrawable(id) as BitmapDrawable).bitmap.copy(Bitmap.Config.ARGB_8888, false)
             assertEquals(drawn.width to drawn.height, kept.width to kept.height)
             var difference = 0L
@@ -329,6 +346,32 @@ class HomeWidgetsTest {
                 row = maxOf(row, panel.height)
             }
             context.openFileOutput("widgets-${if (dark) "dark" else "light"}.png", Context.MODE_PRIVATE)
+                .use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    @Test fun careSheet() = onMain {
+        for (dark in listOf(false, true)) {
+            val on = themed(dark)
+            val saved = facts(asleep = true, dark = dark)
+            fun panel(size: Pair<Int, Int>, style: Style = Style(), backdrop: Boolean = false) =
+                lay(build(care, saved, size, backdrop = backdrop, on = on, style = style), size, on)
+            val panels = careSizes.map { panel(it) } + listOf(
+                panel(349 to 209, backdrop = true), panel(349 to 209, Style(colors = true), true), panel(349 to 209, Style(colors = true, shape = "seven_sided_cookie")),
+                panel(349 to 209, Style(shape = "four_sided_cookie"), true), panel(349 to 209, Style(shape = "circle")),
+                panel(57 to 97, Style(hidden = setOf("feed-button", "sleep-button", "diaper-button"))),
+                panel(276 to 97, Style(hidden = setOf("feed-button", "sleep-stat", "diaper-stat", "diaper-button"))),
+            )
+            val sheet = createBitmap((1100 * density).toInt(), (1900 * density).toInt())
+            val canvas = Canvas(sheet).apply { drawColor(if (dark) Color.rgb(54, 62, 56) else Color.rgb(163, 171, 155)) }
+            var (x, y, row) = Triple(0f, 0f, 0)
+            for (panel in panels) {
+                if (x + panel.width > sheet.width) { x = 0f; y += row + 16 * density; row = 0 }
+                canvas.drawBitmap(draw(panel), x, y, null)
+                x += panel.width + 16 * density
+                row = maxOf(row, panel.height)
+            }
+            context.openFileOutput("care-${if (dark) "dark" else "light"}.png", Context.MODE_PRIVATE)
                 .use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
     }

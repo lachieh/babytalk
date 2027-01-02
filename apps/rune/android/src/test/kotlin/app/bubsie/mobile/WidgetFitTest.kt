@@ -38,12 +38,14 @@ class WidgetFitTest {
     private lateinit var context: Context
     private val stats = DayStatsWidget()
     private val starter = TimerStarterWidget()
+    private val care = CareWidget()
     private val quiet = State(emptyMap(), emptyList())
     private val busy = listOf(
         State(mapOf("feed" to timer("24:18"), "sleep" to timer("1:24:05")), listOf(tap("diaper", Op.UNDO, false))),
         State(mapOf("feed" to timer("10:24:05", paused = true), "sleep" to timer("10:24:05")), listOf(tap("diaper", Op.START, true))),
         State(mapOf("sleep" to timer("1:24:05")), listOf(tap("feed", Op.START, false), tap("sleep", Op.FINISH, false), tap("diaper", Op.START, false))),
     )
+    private val careSizes = listOf(57 to 97, 57 to 209, 63 to 660, 130 to 320, 276 to 209, 349 to 209, 349 to 430, 276 to 660, 349 to 660, 420 to 97, 420 to 430, 640 to 430)
     private val pixelLauncherSizes = listOf(396 to 117, 293 to 117, 190 to 117, 190 to 248, 349 to 97, 276 to 97, 203 to 97, 203 to 209, 130 to 97, 130 to 209)
     private val sizes = pixelLauncherSizes + listOf(140 to 97, 380 to 97, 276 to 84, 240 to 97, 182 to 248, 130 to 64, 90 to 97, 349 to 57)
     private val phones = listOf(
@@ -98,7 +100,11 @@ class WidgetFitTest {
 
     private fun lay(widget: HomeWidget, size: SizeF, style: Style, state: State): ViewGroup {
         val frame = frame(widget, size, style, state)
-        val views = if (widget is DayStatsWidget) widget.build(frame, 1, 0, 0) else starter.build(frame, state.taps)
+        val views = when (widget) {
+            is DayStatsWidget -> widget.build(frame, 1, 0, 0)
+            is CareWidget -> widget.build(frame, 1, state.taps)
+            else -> starter.build(frame, state.taps)
+        }
         val (width, height) = listOf(size.width, size.height).map { (it * context.resources.displayMetrics.density).roundToInt() }
         return (views.apply(context, FrameLayout(context)) as ViewGroup).apply {
             measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
@@ -135,9 +141,10 @@ class WidgetFitTest {
         val lost = mutableListOf<String>()
         for (phone in phones) {
             use(phone)
-            for ((width, height) in sizes) for (name in listOf(false, true)) {
+            for ((width, height) in sizes + careSizes) for (name in listOf(false, true)) {
                 val size = SizeF(width.toFloat(), height.toFloat())
-                for ((widget, states) in listOf(stats to listOf(quiet), starter to busy + quiet)) for ((i, state) in states.withIndex()) {
+                for ((widget, states) in listOf(stats to listOf(quiet), starter to busy + quiet, care to busy + quiet)) for ((i, state) in states.withIndex()) {
+                    if (widget !== care && (width to height) !in sizes) continue
                     if (widget === starter && width < 130) continue
                     val panels = listOf(false, true).map { lay(widget, size, Style(it, name), state) }
                     val (plain, backed) = panels.map(::partsSeenWhole)

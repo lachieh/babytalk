@@ -99,7 +99,6 @@ class BubsieActivity : RuneActivity() {
         super.onResume()
         Controls.reportPermission()
         Controls.render()
-        CareWidget.refresh(this)
         HomeWidgets.refreshSoon(this)
     }
 

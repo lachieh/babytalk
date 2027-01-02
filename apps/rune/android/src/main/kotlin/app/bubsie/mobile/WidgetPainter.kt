@@ -3,6 +3,7 @@ package app.bubsie.mobile
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
@@ -86,11 +87,21 @@ internal class WidgetPainter(context: Context, private val design: Design, priva
     }
 
     fun blob(shape: FloatArray, width: Float, height: Float) = draw(width, height, Bitmap.Config.ALPHA_8) {
-        // Path takes x and y for each corner. CSS lists every x, then every y.
-        val radii = FloatArray(8) { if (it % 2 == 0) shape[it / 2] * width else shape[4 + it / 2] * height }
         paint.style = Paint.Style.FILL
         paint.color = android.graphics.Color.BLACK
-        drawPath(Path().apply { addRoundRect(0f, 0f, width, height, radii, Path.Direction.CW) }, paint)
+        drawPath(blobPath(shape, width, height), paint)
+    }
+
+    fun blob(shape: ThemeShape, width: Float, height: Float) = draw(width, height, Bitmap.Config.ALPHA_8) {
+        paint.style = Paint.Style.FILL
+        paint.color = android.graphics.Color.BLACK
+        drawPath(Path(shape.path).apply { transform(Matrix().apply { setScale(width, height) }) }, paint)
+    }
+
+    fun iconAndValue(kind: String, value: String, width: Float, height: Float, colors: Palette): Bitmap {
+        val size = min(20f, min(height * .32f, width * .76f / width(value, Type.VALUE, 1f)))
+        val icon = min(18f, height * .3f)
+        return stack(kind, icon, value, Type.VALUE, size, null, false, 1f, colors.ink(kind), colors.text, 1.75f)
     }
 
     fun words(lines: List<StatsLayout.Line>, colors: Palette, ink: Int): Bitmap {
@@ -201,4 +212,10 @@ internal class WidgetPainter(context: Context, private val design: Design, priva
                 .setFontVariationSettings("'wght' ${type.weight}").build()!!
         }
     }
+}
+
+internal fun blobPath(shape: FloatArray, width: Float, height: Float) = Path().apply {
+    // Path takes x and y for each corner. CSS lists every x, then every y.
+    val radii = FloatArray(8) { if (it % 2 == 0) shape[it / 2] * width else shape[4 + it / 2] * height }
+    addRoundRect(0f, 0f, width, height, radii, Path.Direction.CW)
 }

@@ -1,0 +1,4 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/WidgetCell">
+    <ImageView android:id="@+id/blob" style="@style/WidgetShape" android:scaleType="fitCenter"/>
+    <ImageView android:id="@+id/words" style="@style/WidgetDrawing"/>
+</FrameLayout>
