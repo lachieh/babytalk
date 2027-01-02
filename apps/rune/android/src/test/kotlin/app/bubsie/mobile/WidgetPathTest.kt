@@ -124,6 +124,18 @@ class WidgetPathTest {
 
     private fun drawn() = HomeWidgets.drawing.submit {}.get()
 
+    @Test fun unchangedFactsStayFreshWhileBubsieKeepsSavingThem() {
+        val facts = "{\"home\":{}}"
+        HomeWidgets.save(context, facts)
+        repeat(31) {
+            now += 60_000
+            HomeWidgets.save(context, facts)
+        }
+        assertTrue(HomeWidgets.view(context, false).fresh)
+        now += 30 * 60_000
+        assertFalse(HomeWidgets.view(context, false).fresh)
+    }
+
     private fun later(milliseconds: Long) {
         now += milliseconds
         WidgetClock().onReceive(context, Intent(HomeWidgets.REFRESH))

@@ -124,7 +124,7 @@ class CareWidgetTest {
         }
     }
 
-    @Test fun aSmallWidgetKeepsItsButtonsAndNeverShrinksThemBelowATouch() {
+    @Test fun aSmallWidgetKeepsItsButtonsAsWideAsTimerStartersSmallest() {
         for (size in launcherSizes) {
             val panel = lay(size, Style(), asleep)
             assertTrue("$size", panel.boxes(R.id.fill).isNotEmpty())

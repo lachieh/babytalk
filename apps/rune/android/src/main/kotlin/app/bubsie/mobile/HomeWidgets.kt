@@ -234,11 +234,13 @@ internal object HomeWidgets {
     fun save(context: Context, snapshot: String): Unit = synchronized(saving) {
         val saved = context.store()
         val value = snapshot.takeIf { it.startsWith("{") } ?: "{}"
-        if (saved.getString("snapshot", null) == value) return
+        val now = clock()
+        val savedThisMinute = saved.getLong("observed", 0) / 60_000 == now / 60_000
+        if (savedThisMinute && saved.getString("snapshot", null) == value) return
         saved.edit {
             putString("snapshot", value)
             putString("saved-under", context.zoneAndInstall())
-            putLong("observed", clock())
+            putLong("observed", now)
         }
         refreshSoon(context)
     }
