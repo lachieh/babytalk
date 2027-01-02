@@ -63,7 +63,7 @@ internal class CareWidget : HomeWidget() {
         return paddings.find { cells(it).run { keepsWhatFits(unpadded, clocks) && lines(this) >= said } } ?: 0f
     }
 
-    override fun build(frame: Frame, id: Int): RemoteViews = build(frame, id, starter.taps(frame.context))
+    override fun build(frame: Frame, id: Int): RemoteViews = build(frame, id, TimerStarterWidget.taps(frame.context))
 
     fun build(frame: Frame, id: Int, taps: List<Tap>): RemoteViews {
         val items = items(frame.view, frame.style)

@@ -85,8 +85,6 @@ internal class TimerStarterWidget : HomeWidget() {
         return if (face == Face.Ready) ready(frame, action, plan, painter) else card(frame, action, face, plan, painter, now)
     }
 
-    fun taps(context: Context) = Companion.taps(context)
-
     private fun send(frame: Frame, op: Op, kind: String, event: String): PendingIntent {
         val data = Uri.Builder().scheme("bubsie-timer").authority(frame.view.scope.orEmpty())
             .appendPath(op.name).appendPath(kind).appendPath(event).build()
@@ -278,7 +276,7 @@ internal class TimerStarterWidget : HomeWidget() {
             return listOf(day or time, day or time or short, day or short).map { DateUtils.formatDateTime(this, at, it) }
         }
 
-        private fun taps(context: Context): List<Tap> {
+        fun taps(context: Context): List<Tap> {
             val saved = JSONArray(HomeWidgets.store(context).getString(TAPS, "[]"))
             return List(saved.length()) { i ->
                 val tap = saved.getJSONObject(i)
