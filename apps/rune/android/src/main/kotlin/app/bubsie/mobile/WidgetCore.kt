@@ -73,7 +73,7 @@ internal class Palette(val onPrimary: Int = Color.WHITE, private val color: (Str
                     "surface-raised" -> pick(system_neutral1_10, system_neutral1_800)
                     "neutral-200" -> pick(system_neutral2_200, system_neutral2_700)
                     "neutral-300" -> pick(system_neutral2_300, system_neutral2_600)
-                    "neutral-400" -> pick(system_neutral2_500, system_neutral2_400)
+                    "neutral-400" -> pick(system_neutral2_600, system_neutral2_300)
                     "neutral-600" -> pick(system_neutral2_700, system_neutral2_200)
                     "neutral-700" -> pick(system_neutral2_700, system_neutral2_100)
                     "neutral-800" -> pick(system_neutral1_900, system_neutral1_50)

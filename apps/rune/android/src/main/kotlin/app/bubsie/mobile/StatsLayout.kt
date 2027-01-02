@@ -27,7 +27,7 @@ internal object StatsLayout {
     const val DOT = 6f
     const val DOT_GAP = 4f
     const val READABLE_BLOB = 40f
-    const val DOTS_FROM = 70f
+    const val MIN_WIDTH_FOR_DOTS = 70f
     private const val MIN_WIDTH = 72f
     private const val MIN_HEIGHT = 54f
     private const val TALLEST = 7 / 8f
@@ -45,7 +45,7 @@ internal object StatsLayout {
 
     fun plan(width: Float, height: Float, total: Int, square: Boolean = false): Plan {
         for (count in total downTo 1) {
-            val span = width - if (count < total && width >= DOTS_FROM) PILL + GAP - 2 else 0f
+            val span = width - if (count < total && width >= MIN_WIDTH_FOR_DOTS) PILL + GAP - 2 else 0f
             val gaps = GAP * (count - 1)
             val best = listOf(true, false).map { row ->
                 val cellWidth = if (row) (span - gaps) / count else span
@@ -68,7 +68,7 @@ internal object StatsLayout {
 
     private class Level(val size: Float, val lines: Int, val smallest: Float, val wrap: Boolean = false)
 
-    class Fit(val lines: Int, val scale: Float, val stats: List<List<Line>>, val whole: Boolean = true)
+    class Fit(val lines: Int, val scale: Float, val stats: List<List<Line>>, val textFits: Boolean = true)
 
     private val levels = listOf(
         Level(24f, 2, .92f), Level(20f, 2, .92f), Level(24f, 1, .88f), Level(20f, 1, .88f),
@@ -92,7 +92,7 @@ internal object StatsLayout {
                 if (lines.all { fits(it, width, height, half) }) return Fit(level.lines, scale, lines)
             }
         }
-        return Fit(0, .8f, stats.map { lines(it, levels.last(), .8f, false, measure) }, whole = false)
+        return Fit(0, .8f, stats.map { lines(it, levels.last(), .8f, false, measure) }, textFits = false)
     }
 
     private fun pick(

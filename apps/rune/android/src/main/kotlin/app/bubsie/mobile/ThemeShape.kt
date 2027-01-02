@@ -10,9 +10,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 internal class ThemeShape(val key: String, val title: Int, val path: Path) {
-    private val reach = FloatArray(STEPS + 1).also { reach ->
+    private val halfWidths = FloatArray(STEPS + 1).also { halfWidths ->
         val points = path.approximate(.001f)
-        for (i in reach.indices) {
+        for (i in halfWidths.indices) {
             val y = (i.toFloat() / STEPS).coerceIn(.002f, .998f)
             var (left, right) = 1f to 0f
             for (at in 0..points.size - 6 step 3) {
@@ -23,16 +23,16 @@ internal class ThemeShape(val key: String, val title: Int, val path: Path) {
                 left = min(left, x)
                 right = max(right, x)
             }
-            reach[i] = max(0f, min(.5f - left, right - .5f))
+            halfWidths[i] = max(0f, min(.5f - left, right - .5f))
         }
     }
 
     fun half(y: Float): Float {
         val at = (y * STEPS).coerceIn(0f, STEPS.toFloat()).toInt()
-        return min(reach[at], reach[min(at + 1, STEPS)])
+        return min(halfWidths[at], halfWidths[min(at + 1, STEPS)])
     }
 
-    private fun matches(other: ThemeShape) = reach.indices.all { abs(reach[it] - other.reach[it]) < .04f }
+    private fun matches(other: ThemeShape) = halfWidths.indices.all { abs(halfWidths[it] - other.halfWidths[it]) < .04f }
 
     companion object {
         private const val STEPS = 64

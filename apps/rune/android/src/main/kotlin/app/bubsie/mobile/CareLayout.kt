@@ -35,8 +35,8 @@ internal object CareLayout {
 
     fun rows(width: Float, height: Float, items: List<Item>, square: Boolean): List<List<Item>> {
         val buttons = items.filter { it.part == Part.BUTTON }
-        val fewer = (buttons.size downTo 1).map(buttons::take)
-        return (listOf(items) + fewer).firstNotNullOfOrNull { best(width, height, it, square) }
+        val withoutStats = (buttons.size downTo 1).map(buttons::take)
+        return (listOf(items) + withoutStats).firstNotNullOfOrNull { best(width, height, it, square) }
             ?: listOf((buttons.ifEmpty { items }).take(1))
     }
 

@@ -56,9 +56,9 @@ internal class Look(val now: Palette, val night: Palette?) {
 
 internal data class Style(
     val backdrop: Boolean = false, val name: Boolean = false, val colors: Boolean = false, val shape: String? = null,
-    val off: Set<String> = emptySet(),
+    val hidden: Set<String> = emptySet(),
 ) {
-    fun stats(view: WidgetView) = view.stats.filter { Item(it.kind, Part.STAT).key !in off }
+    fun stats(view: WidgetView) = view.stats.filter { Item(it.kind, Part.STAT).key !in hidden }
 }
 
 internal class Frame(
@@ -185,7 +185,7 @@ internal object HomeWidgets {
         putBoolean("colors-$id", style.colors)
         // A null removes the key.
         putString("shape-$id", style.shape)
-        putString("off-$id", style.off.sorted().joinToString(" ").ifEmpty { null })
+        putString("off-$id", style.hidden.sorted().joinToString(" ").ifEmpty { null })
         if (style.name != style(context, id, view).name) {
             if (style.name == view.several) remove("name-$id") else putBoolean("name-$id", style.name)
         }

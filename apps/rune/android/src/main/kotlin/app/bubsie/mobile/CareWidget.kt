@@ -15,7 +15,7 @@ internal class CareWidget : HomeWidget() {
 
     private fun items(view: WidgetView, style: Style) =
         (view.stats.map { Item(it.kind, Part.STAT) } + view.actions.map { Item(it.kind, Part.BUTTON) })
-            .filter { it.key !in style.off }
+            .filter { it.key !in style.hidden }
 
     private fun List<Item>.onlyStats() = all { it.part == Part.STAT }
 
@@ -52,7 +52,7 @@ internal class CareWidget : HomeWidget() {
         fun cells(padding: Float) =
             cells(space.width - 2 * padding, space.height - 2 * padding, 0f, padding, items, shape != null)
         fun lines(cells: Cells) = cells.blob?.let { (width, height) ->
-            StatsLayout.fit(texts, width, height, shape, painter).run { if (whole) minOf(lines, 1) else -1 }
+            StatsLayout.fit(texts, width, height, shape, painter).run { if (textFits) minOf(lines, 1) else -1 }
         } ?: 0
         val unpadded = cells(0f)
         val said = lines(unpadded)

@@ -98,7 +98,7 @@ internal class WidgetPainter(context: Context, private val design: Design, priva
         drawPath(Path(shape.path).apply { transform(Matrix().apply { setScale(width, height) }) }, paint)
     }
 
-    fun small(kind: String, value: String, width: Float, height: Float, colors: Palette): Bitmap {
+    fun iconAndValue(kind: String, value: String, width: Float, height: Float, colors: Palette): Bitmap {
         val size = min(20f, min(height * .32f, width * .76f / width(value, Type.VALUE, 1f)))
         val icon = min(18f, height * .3f)
         return stack(kind, icon, value, Type.VALUE, size, null, false, 1f, colors.ink(kind), colors.text, 1.75f)

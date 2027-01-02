@@ -70,7 +70,7 @@ internal class DayStatsWidget : HomeWidget() {
             views.addView(R.id.page, show(page))
         }
         val paged = pages > 1 && !frame.hidden
-        val dotted = paged && frame.width >= StatsLayout.DOTS_FROM
+        val dotted = paged && frame.width >= StatsLayout.MIN_WIDTH_FOR_DOTS
         views.setViewVisibility(R.id.dots_area, if (dotted) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.next_area, if (dotted) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.next_anywhere, if (paged && !dotted) View.VISIBLE else View.GONE)
@@ -92,7 +92,7 @@ internal class DayStatsWidget : HomeWidget() {
 
     fun blobs(frame: Frame, width: Float, height: Float, layout: Int, painter: WidgetPainter): List<RemoteViews> {
         val fit = StatsLayout.fit(frame.stats.map { it.text }, width, height, frame.shape, painter)
-        return frame.stats.mapIndexed { i, stat -> blob(frame, stat, fit.stats[i].takeIf { fit.whole }, width, height, layout, painter) }
+        return frame.stats.mapIndexed { i, stat -> blob(frame, stat, fit.stats[i].takeIf { fit.textFits }, width, height, layout, painter) }
     }
 
     private fun blob(
@@ -106,7 +106,7 @@ internal class DayStatsWidget : HomeWidget() {
         frame.tint(this, R.id.blob) { it.fill(stat.kind) }
         frame.image(this, R.id.words) {
             if (frame.hidden) painter.locked(stat.text.title.uppercase(), Type.LABEL, 12f, width - 12, false, it.muted, it.muted)
-            else if (lines == null) painter.small(stat.kind, stat.text.value, width, height, it)
+            else if (lines == null) painter.iconAndValue(stat.kind, stat.text.value, width, height, it)
             else painter.words(lines, it, it.ink(stat.kind))
         }
         val description = if (frame.hidden) frame.context.getString(R.string.widget_private) else stat.spoken

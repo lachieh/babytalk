@@ -359,8 +359,8 @@ class HomeWidgetsTest {
             val panels = careSizes.map { panel(it) } + listOf(
                 panel(349 to 209, backdrop = true), panel(349 to 209, Style(colors = true), true), panel(349 to 209, Style(colors = true, shape = "seven_sided_cookie")),
                 panel(349 to 209, Style(shape = "four_sided_cookie"), true), panel(349 to 209, Style(shape = "circle")),
-                panel(57 to 97, Style(off = setOf("feed-button", "sleep-button", "diaper-button"))),
-                panel(276 to 97, Style(off = setOf("feed-button", "sleep-stat", "diaper-stat", "diaper-button"))),
+                panel(57 to 97, Style(hidden = setOf("feed-button", "sleep-button", "diaper-button"))),
+                panel(276 to 97, Style(hidden = setOf("feed-button", "sleep-stat", "diaper-stat", "diaper-button"))),
             )
             val sheet = createBitmap((1100 * density).toInt(), (1900 * density).toInt())
             val canvas = Canvas(sheet).apply { drawColor(if (dark) Color.rgb(54, 62, 56) else Color.rgb(163, 171, 155)) }

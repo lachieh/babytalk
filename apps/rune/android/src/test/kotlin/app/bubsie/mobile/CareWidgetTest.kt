@@ -45,7 +45,7 @@ class CareWidgetTest {
     private val all = Part.entries.flatMap { part -> kinds.map { Item(it, part) } }
     private val asleep = mapOf("sleep" to 84)
 
-    private val sizes = listOf(
+    private val launcherSizes = listOf(
         57 to 97, 63 to 97, 82 to 97, 130 to 97, 203 to 97, 276 to 97, 349 to 97, 420 to 97,
         57 to 209, 130 to 209, 203 to 209, 276 to 209, 349 to 209, 420 to 209,
         57 to 660, 130 to 320, 203 to 320, 276 to 320, 349 to 320, 276 to 430, 349 to 430, 420 to 430, 640 to 430,
@@ -103,8 +103,8 @@ class CareWidgetTest {
     private fun off(shown: List<Item>) = (all - shown.toSet()).map { it.key }.toSet()
 
     @Test fun everyMixFitsInsideEverySizeWithoutOverlapping() {
-        for (size in sizes) for (mix in mixes) {
-            val panel = lay(size, Style(off = off(mix)))
+        for (size in launcherSizes) for (mix in mixes) {
+            val panel = lay(size, Style(hidden = off(mix)))
             val at = "$size ${mix.map { it.key }}"
             val boxes = panel.boxes(R.id.blob, R.id.fill)
             assertTrue(at, boxes.isNotEmpty())
@@ -117,7 +117,7 @@ class CareWidgetTest {
 
     @Test fun nothingHiddenAppearsAndEverythingChosenDoesOnceThereIsRoom() {
         for (size in listOf(276 to 209, 349 to 209, 130 to 320, 276 to 660, 420 to 430)) for (mix in mixes) {
-            val panel = lay(size, Style(off = off(mix)))
+            val panel = lay(size, Style(hidden = off(mix)))
             val at = "$size ${mix.map { it.key }}"
             assertEquals(at, mix.count { it.part == Part.STAT }, panel.count(R.id.blob))
             assertEquals(at, mix.count { it.part == Part.BUTTON }, panel.count(R.id.start))
@@ -125,7 +125,7 @@ class CareWidgetTest {
     }
 
     @Test fun aSmallWidgetKeepsItsButtonsAndNeverShrinksThemBelowATouch() {
-        for (size in sizes) {
+        for (size in launcherSizes) {
             val panel = lay(size, Style(), asleep)
             assertTrue("$size", panel.boxes(R.id.fill).isNotEmpty())
             for (box in panel.boxes(R.id.fill)) {
@@ -138,7 +138,7 @@ class CareWidgetTest {
 
     @Test fun aTotalOnOneCellStaysInsideItsBlob() {
         for (shape in listOf(null) + ThemeShape.all.map { it.key }) for (size in listOf(57 to 97, 63 to 660, 130 to 209)) {
-            val panel = lay(size, Style(shape = shape, off = setOf("feed-button", "sleep-button", "diaper-button")))
+            val panel = lay(size, Style(shape = shape, hidden = setOf("feed-button", "sleep-button", "diaper-button")))
             for (words in panel.shown().filter { it.id == R.id.words }) {
                 val blob = (words.parent as ViewGroup).findViewById<View>(R.id.blob)
                 val drawn = (words as ImageView).drawable
@@ -148,7 +148,7 @@ class CareWidgetTest {
     }
 
     @Test fun oneCellOfTotalsTurnsThePageFromAnywhere() {
-        val style = Style(off = setOf("feed-button", "sleep-button", "diaper-button"))
+        val style = Style(hidden = setOf("feed-button", "sleep-button", "diaper-button"))
         val panel = lay(57 to 97, style)
         val next = panel.shown().first { it.id == R.id.next_anywhere }
         assertTrue(next.hasOnClickListeners() && next.width == panel.width)
@@ -156,7 +156,7 @@ class CareWidgetTest {
     }
 
     @Test fun iconShapesKeepTheirProportions() {
-        for (size in sizes) for (shape in ThemeShape.all) {
+        for (size in launcherSizes) for (shape in ThemeShape.all) {
             for (blob in lay(size, Style(shape = shape.key)).shown().filter { it.id == R.id.blob }) {
                 val drawn = (blob as ImageView).drawable
                 assertEquals("$size ${shape.key}", drawn.intrinsicWidth.toFloat(), drawn.intrinsicHeight.toFloat(), 1f)
@@ -183,6 +183,7 @@ class CareWidgetTest {
             }
             check("done", colors.onPrimary, colors.primary, 4.5)
             check("card", colors.ink, colors.raised, 4.5)
+            check("paused clock", colors.weak, colors.raised, 4.5)
         }
     }
 
@@ -213,7 +214,7 @@ class CareWidgetTest {
     @Test fun choicesBelongToOneWidgetAndSurviveARestore() {
         val (first, second) = place() to place()
         val view = HomeWidgets.view(context, false)
-        val style = Style(colors = true, shape = "arch", off = setOf("feed-stat", "sleep-button"))
+        val style = Style(colors = true, shape = "arch", hidden = setOf("feed-stat", "sleep-button"))
         HomeWidgets.setStyle(context, first, view, style)
         HomeWidgets.redraw(context)
         assertEquals(2 to 2, placed(first).run { count(R.id.blob) to count(R.id.start) })
@@ -240,17 +241,17 @@ class CareWidgetTest {
         find("Arch").performClick()
         settings.window.decorView.every().filterIsInstance<android.widget.Button>().single().performClick()
         val saved = HomeWidgets.style(context, id, HomeWidgets.view(context, false))
-        assertEquals(setOf("feed-stat", "sleep-stat", "diaper-stat", "feed-button", "sleep-button"), saved.off)
+        assertEquals(setOf("feed-stat", "sleep-stat", "diaper-stat", "feed-button", "sleep-button"), saved.hidden)
         assertEquals("arch", saved.shape)
     }
 
     @Test fun contactSheet() {
         for (dark in listOf(false, true)) {
-            val panels = sizes.map { lay(it, Style(backdrop = it.first % 2 == 0, colors = true), asleep, dark) } +
+            val panels = launcherSizes.map { lay(it, Style(backdrop = it.first % 2 == 0, colors = true), asleep, dark) } +
                 listOf(276 to 209, 349 to 320).flatMap { size -> ThemeShape.all.map { lay(size, Style(shape = it.key, colors = true, backdrop = true), dark = dark) } } +
-                listOf(57 to 97, 57 to 209).map { lay(it, Style(colors = true, shape = "circle", off = all.drop(3).map { it.key }.toSet()), dark = dark) } +
+                listOf(57 to 97, 57 to 209).map { lay(it, Style(colors = true, shape = "circle", hidden = all.drop(3).map { it.key }.toSet()), dark = dark) } +
                 listOf(listOf(0, 4), listOf(0, 1, 2, 5), listOf(0, 3), listOf(0, 1, 3, 4)).flatMap { mix ->
-                    listOf(276 to 97, 276 to 209).map { lay(it, Style(colors = true, off = off(mix.map(all::get))), asleep, dark) }
+                    listOf(276 to 97, 276 to 209).map { lay(it, Style(colors = true, hidden = off(mix.map(all::get))), asleep, dark) }
                 }
             val sheet = createBitmap(3600, 7200)
             val canvas = Canvas(sheet).apply { drawColor(if (dark) Color.rgb(54, 62, 56) else Color.rgb(163, 171, 155)) }

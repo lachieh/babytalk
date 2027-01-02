@@ -63,7 +63,7 @@ class WidgetSettings : Activity() {
         state.putBoolean(NAME, style.name)
         state.putBoolean(COLORS, style.colors)
         state.putString(SHAPE, style.shape)
-        state.putStringArrayList(OFF, ArrayList(style.off))
+        state.putStringArrayList(OFF, ArrayList(style.hidden))
     }
 
     private fun result() = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -201,20 +201,20 @@ class WidgetSettings : Activity() {
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         fun column() = LinearLayout.LayoutParams(dp(88), dp(48))
         val cells = mutableMapOf<Item, View>()
-        fun limit() = cells.forEach { (item, cell) ->
-            cell.isEnabled = item.key in style.off || all.count { it.key !in style.off } > 1
+        fun keepLastOneOn() = cells.forEach { (item, cell) ->
+            cell.isEnabled = item.key in style.hidden || all.count { it.key !in style.hidden } > 1
             cell.alpha = if (cell.isEnabled) 1f else .45f
         }
         fun cell(item: Item, name: String) = FrameLayout(this).apply {
-            val toggle = Toggle(context, colors, item.key !in style.off)
+            val toggle = Toggle(context, colors, item.key !in style.hidden)
             addView(toggle, FrameLayout.LayoutParams(dp(48), dp(28), Gravity.CENTER))
             background = press(colors, 12)
             contentDescription = getString(if (item.part == Part.STAT) R.string.settings_stat_of else R.string.settings_button_of, name)
             accessibilityDelegate = checkable(Switch::class.java) { toggle.on }
             setOnClickListener {
                 toggle.on = !toggle.on
-                style = style.copy(off = if (toggle.on) style.off - item.key else style.off + item.key)
-                limit()
+                style = style.copy(hidden = if (toggle.on) style.hidden - item.key else style.hidden + item.key)
+                keepLastOneOn()
                 paint()
             }
             cells[item] = this
@@ -236,7 +236,7 @@ class WidgetSettings : Activity() {
                 for (part in Part.entries) all.find { it.kind == action.kind && it.part == part }
                     ?.let { addView(cell(it, action.name), column()) } ?: addView(View(context), column())
             })
-            limit()
+            keepLastOneOn()
         }
     }
 

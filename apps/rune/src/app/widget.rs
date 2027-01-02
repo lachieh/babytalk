@@ -2,12 +2,12 @@ use super::State;
 use serde::Serialize;
 
 #[derive(Serialize)]
-pub(crate) struct Widget {
+pub(crate) struct WidgetSnapshot {
     home: super::home_widgets::Facts,
 }
 
 impl State {
-    pub(crate) fn widget(&self) -> Option<Widget> {
+    pub(crate) fn widget(&self) -> Option<WidgetSnapshot> {
         let owner = self.owner.as_ref()?;
         if !self.ready()
             || self.web != owner.server.web
@@ -15,7 +15,7 @@ impl State {
         {
             return None;
         }
-        Some(Widget {
+        Some(WidgetSnapshot {
             home: self.home_widgets(&self.events())?,
         })
     }
