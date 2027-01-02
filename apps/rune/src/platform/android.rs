@@ -329,7 +329,6 @@ pub fn clear_widget(inbox: &Inbox) {
 }
 
 pub fn save_widget(inbox: &Inbox, snapshot: &str) {
-    // A retiring Rune host must not overwrite its replacement's snapshot.
     let Ok(current) = CONTROLS.lock() else {
         return;
     };

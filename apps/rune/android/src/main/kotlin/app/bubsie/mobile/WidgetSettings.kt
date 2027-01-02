@@ -149,7 +149,6 @@ class WidgetSettings : Activity() {
                 addView(options, LinearLayout.LayoutParams(wide, tall).apply { topMargin = dp(8) })
             }
         }
-        // Save stays in reach however long the options are.
         val footer = FrameLayout(this).apply {
             setBackgroundColor(colors.surface)
             setPadding(dp(16), dp(8), dp(16), dp(16))
@@ -197,7 +196,6 @@ class WidgetSettings : Activity() {
         }
     }
 
-    /** A switch for every total and button. The last one left on cannot be turned off. */
     private fun items(colors: Palette, paint: () -> Unit): View {
         val all = view.stats.map { Item(it.kind, Part.STAT) } + view.actions.map { Item(it.kind, Part.BUTTON) }
         val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
@@ -273,7 +271,6 @@ class WidgetSettings : Activity() {
         return if (width <= 0 || height <= 0) widget.usual else HomeWidgets.tight(SizeF(width, height))
     }
 
-    /** A large widget is drawn smaller, so its layout stays true and the options stay in reach. */
     private fun previewScale(size: SizeF): Float {
         val screen = resources.configuration
         val beside = screen.orientation == Configuration.ORIENTATION_LANDSCAPE

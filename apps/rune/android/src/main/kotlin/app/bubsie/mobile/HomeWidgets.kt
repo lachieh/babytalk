@@ -54,7 +54,6 @@ internal class Look(val now: Palette, val night: Palette?) {
     }
 }
 
-/** [off] holds the keys of hidden items. A [shape] of null means Bubsie's blobs. */
 internal data class Style(
     val backdrop: Boolean = false, val name: Boolean = false, val colors: Boolean = false, val shape: String? = null,
     val off: Set<String> = emptySet(),
@@ -232,7 +231,6 @@ internal object HomeWidgets {
 
     private val saving = Any()
 
-    /** Keeps what Bubsie last said, for drawing while it is closed. */
     fun save(context: Context, snapshot: String): Unit = synchronized(saving) {
         val saved = context.store()
         val value = snapshot.takeIf { it.startsWith("{") } ?: "{}"

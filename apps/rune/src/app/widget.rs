@@ -1,7 +1,6 @@
 use super::State;
 use serde::Serialize;
 
-/// What Android saves, so its widgets can draw while Bubsie is closed.
 #[derive(Serialize)]
 pub(crate) struct Widget {
     home: super::home_widgets::Facts,

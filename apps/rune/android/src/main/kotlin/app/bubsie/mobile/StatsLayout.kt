@@ -27,7 +27,6 @@ internal object StatsLayout {
     const val DOT = 6f
     const val DOT_GAP = 4f
     const val READABLE_BLOB = 40f
-    /** In anything narrower the whole widget turns the page. */
     const val DOTS_FROM = 70f
     private const val MIN_WIDTH = 72f
     private const val MIN_HEIGHT = 54f
@@ -40,7 +39,6 @@ internal object StatsLayout {
         val dots get() = (span + usedWidth) / 2 + GAP - 2
     }
 
-    /** The largest blob in a cell. Icon shapes stay square, as they are on the home screen. */
     fun blob(width: Float, height: Float, square: Boolean): Pair<Float, Float> =
         if (square) min(width, height).let { it to it }
         else min(width, height * FLATTEST) to min(height, width / TALLEST)
@@ -70,7 +68,6 @@ internal object StatsLayout {
 
     private class Level(val size: Float, val lines: Int, val smallest: Float, val wrap: Boolean = false)
 
-    /** [whole] is false when even the shortest words reach outside the blob. */
     class Fit(val lines: Int, val scale: Float, val stats: List<List<Line>>, val whole: Boolean = true)
 
     private val levels = listOf(

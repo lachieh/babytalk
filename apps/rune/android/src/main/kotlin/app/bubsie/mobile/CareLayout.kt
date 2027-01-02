@@ -9,7 +9,6 @@ internal data class Item(val kind: String, val part: Part) {
     val key get() = "$kind-${part.name.lowercase()}"
 }
 
-/** Arranges any mix of stats and buttons, from a single cell to a tablet's width. */
 internal object CareLayout {
     private const val GAP = StatsLayout.GAP
     private const val WIDEST_BUTTON = 220f
@@ -34,7 +33,6 @@ internal object CareLayout {
         Part.BUTTON -> min(width, 160f) * min(height, TALLEST_BUTTON)
     }
 
-    /** Stats go first when there is too little room, because a button also shows its timer. */
     fun rows(width: Float, height: Float, items: List<Item>, square: Boolean): List<List<Item>> {
         val buttons = items.filter { it.part == Part.BUTTON }
         val fewer = (buttons.size downTo 1).map(buttons::take)

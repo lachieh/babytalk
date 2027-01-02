@@ -98,7 +98,6 @@ internal class WidgetPainter(context: Context, private val design: Design, priva
         drawPath(Path(shape.path).apply { transform(Matrix().apply { setScale(width, height) }) }, paint)
     }
 
-    /** A total too small for its name shows its icon instead. */
     fun small(kind: String, value: String, width: Float, height: Float, colors: Palette): Bitmap {
         val size = min(20f, min(height * .32f, width * .76f / width(value, Type.VALUE, 1f)))
         val icon = min(18f, height * .3f)

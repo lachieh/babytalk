@@ -5,10 +5,7 @@ import android.os.Build
 import android.util.SizeF
 import android.widget.RemoteViews
 
-/**
- * Day stats and timer buttons together, each of which can be hidden. Launchers know
- * widgets by class name, so this one keeps the name of the widget it replaced.
- */
+/** Launchers know widgets by class name, so this one keeps the name of the widget it replaced. */
 internal class CareWidget : HomeWidget() {
     override val title = R.string.care_widget
     override val usual = SizeF(276f, 220f)

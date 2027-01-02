@@ -45,7 +45,6 @@ class CareWidgetTest {
     private val all = Part.entries.flatMap { part -> kinds.map { Item(it, part) } }
     private val asleep = mapOf("sleep" to 84)
 
-    // Pixel launcher cells, from one cell to the largest sizes asked of this widget.
     private val sizes = listOf(
         57 to 97, 63 to 97, 82 to 97, 130 to 97, 203 to 97, 276 to 97, 349 to 97, 420 to 97,
         57 to 209, 130 to 209, 203 to 209, 276 to 209, 349 to 209, 420 to 209,
@@ -204,7 +203,6 @@ class CareWidgetTest {
     }
 
     @Test fun theOldWidgetsPlacedCopiesBecomeThisOne() {
-        // Launchers hold on to this name. Renaming the class would remove the widget from home screens.
         assertEquals("app.bubsie.mobile.CareWidget", CareWidget::class.java.name)
         assertTrue(context.packageManager.queryBroadcastReceivers(android.content.Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).setPackage(context.packageName), 0)
             .any { ComponentName(it.activityInfo.packageName, it.activityInfo.name) == ComponentName(context, CareWidget::class.java) })

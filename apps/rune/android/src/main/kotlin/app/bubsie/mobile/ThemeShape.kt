@@ -9,9 +9,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** An icon shape for the blobs, in a box of 1 by 1. */
 internal class ThemeShape(val key: String, val title: Int, val path: Path) {
-    /** How far the shape reaches either side of its middle, from top to bottom. */
     private val reach = FloatArray(STEPS + 1).also { reach ->
         val points = path.approximate(.001f)
         for (i in reach.indices) {
@@ -55,7 +53,6 @@ internal class ThemeShape(val key: String, val title: Int, val path: Path) {
             )
         }
 
-        /** The phone's own icon mask comes first where it differs, as on Samsung phones. */
         val all by lazy {
             val phone = shape("phone", R.string.shape_phone, AdaptiveIconDrawable(ColorDrawable(), null).iconMask)
             if (pixel.any(phone::matches)) pixel else listOf(phone) + pixel

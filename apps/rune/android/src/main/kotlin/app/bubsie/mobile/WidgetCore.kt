@@ -58,7 +58,6 @@ internal class Palette(val onPrimary: Int = Color.WHITE, private val color: (Str
     val primary get() = this["primary-500"]
 
     companion object {
-        /** Material's tones. Text is at least 50 tones from its fill, which keeps its contrast above 4.5. */
         @RequiresApi(31)
         fun system(context: Context, dark: Boolean): Palette {
             fun pick(light: Int, night: Int) = context.getColor(if (dark) night else light)
