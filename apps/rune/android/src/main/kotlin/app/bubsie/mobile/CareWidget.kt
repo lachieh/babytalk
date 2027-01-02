@@ -17,7 +17,11 @@ internal class CareWidget : HomeWidget() {
         (view.stats.map { Item(it.kind, Part.STAT) } + view.actions.map { Item(it.kind, Part.BUTTON) })
             .filter { it.key !in style.hidden }
 
-    private fun List<Item>.onlyStats() = all { it.part == Part.STAT }
+    private fun looksLikeDayStats(items: List<Item>, width: Float, height: Float, square: Boolean) =
+        items.all { it.part == Part.STAT } && (
+            StatsLayout.plan(width, height, items.size, square).count == items.size ||
+                CareLayout.rows(width, height, items, square).flatten().size < items.size
+            )
 
     private class Cells(val plan: CareLayout.Plan, private val whole: CareLayout.Plan, private val square: Boolean) {
         fun card(row: List<Item>) = TimerLayout.Plan(
@@ -45,8 +49,8 @@ internal class CareWidget : HomeWidget() {
 
     override fun padding(context: Context, view: WidgetView, space: SizeF, style: Style): Float {
         val items = items(view, style)
-        if (items.onlyStats()) return stats.padding(context, view, space, style)
         val shape = ThemeShape.find(style.shape)
+        if (looksLikeDayStats(items, space.width, space.height, shape != null)) return stats.padding(context, view, space, style)
         val painter = WidgetPainter(context, WidgetCore.design, 1f)
         val texts = style.stats(view).map { it.text }
         fun cells(padding: Float) =
@@ -64,7 +68,8 @@ internal class CareWidget : HomeWidget() {
 
     fun build(frame: Frame, id: Int, taps: List<Tap>): RemoteViews {
         val items = items(frame.view, frame.style)
-        if (items.onlyStats()) return stats.build(frame, id)
+        val (fullWidth, fullHeight) = frame.width + 2 * frame.padding to frame.height - frame.top + 2 * frame.padding
+        if (looksLikeDayStats(items, fullWidth, fullHeight, frame.shape != null)) return stats.build(frame, id)
         val cells = cells(frame.width, frame.height - frame.top, frame.top, frame.padding, items, frame.shape != null)
         val plan = cells.plan
         val painter = frame.painter(drawn = plan.box.height)

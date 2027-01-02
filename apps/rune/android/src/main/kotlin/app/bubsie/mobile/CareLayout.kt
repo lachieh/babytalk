@@ -14,6 +14,7 @@ internal object CareLayout {
     private const val WIDEST_BUTTON = 220f
     private const val TALLEST_BUTTON = 132f
     private const val SHORTEST_CAP = 96f
+    const val SHORTEST_BUTTON = 60f
     private const val KEEP_ROWS = 1.4f
 
     class Plan(val rows: List<List<Item>>, val box: Box, val gap: Float) {
@@ -25,7 +26,7 @@ internal object CareLayout {
 
     private fun fits(part: Part, width: Float, height: Float) = when (part) {
         Part.STAT -> width >= 56 && height >= 54
-        Part.BUTTON -> width >= 38 && height >= 60 || width >= 120 && height >= 48
+        Part.BUTTON -> width >= 38 && height >= SHORTEST_BUTTON || width >= 120 && height >= 48
     }
 
     private fun area(part: Part, width: Float, height: Float, square: Boolean) = when (part) {
@@ -59,6 +60,7 @@ internal object CareLayout {
             }
         }
         return options.mapNotNull { (rows, weight) -> score(rows)?.let { rows to it * weight } }.maxByOrNull { it.second }?.first
+            ?: items.chunked(2).takeIf { score(it) != null }
     }
 
     fun place(rows: List<List<Item>>, width: Float, height: Float, top: Float, square: Boolean, close: Boolean): Plan {

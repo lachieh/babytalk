@@ -67,7 +67,7 @@ internal class Frame(
 ) {
     val stats = style.stats(view)
     val shape = ThemeShape.find(style.shape)
-    val baby = view.baby.takeIf { style.name }
+    val baby = view.baby.takeIf { style.name && size.height >= StatsLayout.NAME + CareLayout.SHORTEST_BUTTON }
     val top = if (baby == null) 0f else StatsLayout.NAME
 
     val padding = if (style.backdrop) widget.padding(context, view, SizeF(size.width, size.height - top), style) else 0f

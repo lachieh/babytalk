@@ -277,10 +277,10 @@ shows. At least one stays on. The choice belongs to that one widget.
 
 Resize it from one cell to the whole screen.
 [CareLayout.kt](android/src/main/kotlin/app/bubsie/mobile/CareLayout.kt) picks
-the arrangement: totals above buttons, a pair for each kind, one row or one
-column. When everything chosen doesn't fit, the totals go first, then the
-later buttons. With only totals chosen, one cell shows one at a time, and a
-tap anywhere turns to the next.
+the arrangement: totals above buttons, a pair for each kind, one row, one
+column or two columns. When everything chosen doesn't fit, the totals go
+first, then the later buttons. With only totals chosen, one cell shows one at a
+time, and a tap anywhere turns to the next.
 
 ### Day stats and Timer starter
 
@@ -299,7 +299,8 @@ stays on the widget, and Done finishes it.
 To change how a widget looks, hold it and tap the pencil. **Backdrop** fills
 the widget with a solid background and moves the blobs or buttons in from its
 edges. **Baby’s name** shows whose day it is. It starts off for one baby and on
-for several. **Theme colors**, on Android 12 and later, takes its colors from
+for several. A widget too short for both shows the timer without the name.
+**Theme colors**, on Android 12 and later, takes its colors from
 the wallpaper. A new wallpaper can take five minutes to show, or half an hour
 if Timer starter is the only widget. **Blob
 shape** swaps Bubsie's blobs for an icon shape. Android doesn't let apps read

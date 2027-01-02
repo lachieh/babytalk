@@ -155,6 +155,32 @@ class CareWidgetTest {
         assertFalse(lay(130 to 97, style).shown().any { it.id == R.id.next_anywhere })
     }
 
+    @Test fun theNameGivesWayToATimerThatNeedsItsRoom() {
+        val onlySleep = off(listOf(Item("sleep", Part.BUTTON)))
+        for (height in listOf(60, 80, 97)) {
+            val panel = lay(57 to height, Style(name = true, hidden = onlySleep), asleep)
+            val clock = panel.boxes(R.id.clock).single()
+            assertTrue("$height $clock", clock.height() >= 18 * 2)
+            assertEquals("$height", if (height == 97) 1 else 0, panel.count(R.id.baby_name))
+        }
+    }
+
+    @Test fun fourItemsShareAGridBeforeAnyAreDropped() {
+        for (mix in listOf(all.take(4), all.drop(2))) {
+            val panel = lay(130 to 209, Style(name = true, hidden = off(mix)))
+            assertEquals(mix.size, panel.count(R.id.blob) + panel.count(R.id.start))
+        }
+    }
+
+    @Test fun totalsOnlyTurnPagesWhenTheyDoNotAllFit() {
+        for ((size, shown) in listOf((57 to 209) to 3, (57 to 660) to 3, (203 to 97) to 3, (57 to 97) to 1, (130 to 97) to 1)) {
+            for (backdrop in listOf(false, true)) {
+                val panel = lay(size, Style(backdrop = backdrop, hidden = off(all.take(3))))
+                assertEquals("$size $backdrop", shown, panel.count(R.id.blob))
+            }
+        }
+    }
+
     @Test fun iconShapesKeepTheirProportions() {
         for (size in launcherSizes) for (shape in ThemeShape.all) {
             for (blob in lay(size, Style(shape = shape.key)).shown().filter { it.id == R.id.blob }) {
@@ -252,8 +278,11 @@ class CareWidgetTest {
                 listOf(57 to 97, 57 to 209).map { lay(it, Style(colors = true, shape = "circle", hidden = all.drop(3).map { it.key }.toSet()), dark = dark) } +
                 listOf(listOf(0, 4), listOf(0, 1, 2, 5), listOf(0, 3), listOf(0, 1, 3, 4)).flatMap { mix ->
                     listOf(276 to 97, 276 to 209).map { lay(it, Style(colors = true, hidden = off(mix.map(all::get))), asleep, dark) }
-                }
-            val sheet = createBitmap(3600, 7200)
+                } +
+                listOf(57 to 209, 57 to 660, 203 to 97).map { lay(it, Style(colors = true, hidden = off(all.take(3))), dark = dark) } +
+                listOf(all.take(4), all.drop(2)).map { lay(130 to 209, Style(colors = true, name = true, hidden = off(it)), asleep, dark) } +
+                listOf(57 to 60, 57 to 97).map { lay(it, Style(colors = true, name = true, hidden = off(listOf(all[4]))), asleep, dark) }
+            val sheet = createBitmap(3600, 9600)
             val canvas = Canvas(sheet).apply { drawColor(if (dark) Color.rgb(54, 62, 56) else Color.rgb(163, 171, 155)) }
             var (x, y, row) = Triple(20, 20, 0)
             for (panel in panels) {
